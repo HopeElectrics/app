@@ -28,6 +28,7 @@ import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/utils/formatting.dart';
 
 import '../../../_localization_helper.dart';
 import '../../../_support/device_prefs_test_support.dart';
@@ -86,6 +87,8 @@ class _FakeServices implements Services {
   final AuthRepository auth = _FakeAuth();
   @override
   final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
+  @override
+  Formatter? formatterIfReady(String companyId) => null;
 
   @override
   Object? noSuchMethod(Invocation invocation) =>
@@ -647,6 +650,62 @@ void main() {
   // The stored copy equal to the draft on the wire — the server kept the
   // record as it was sent, the common case — keeps the form and its view
   // model, rebased on that copy, instead of rebuilding them.
+  // invoiceninja/app#272.
+  group('Edit Record, the note at the title', () {
+    final unsaved = find.byKey(const ValueKey('unsaved-label'));
+    final savedNote = find.byKey(const ValueKey('saved-label'));
+
+    testScreen('says Unsaved, then when it was saved', (tester) async {
+      await pump(tester, stay: true);
+      expect(unsaved, findsNothing);
+      expect(savedNote, findsNothing, reason: 'nothing was saved here yet');
+
+      built.single.setName('Acme Inc');
+      await tester.pump();
+      expect(unsaved, findsOneWidget);
+
+      await tapSave(tester);
+      expect(unsaved, findsNothing);
+      expect(savedNote, findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'^Saved · \d\d:\d\d$')),
+        findsOneWidget,
+      );
+
+      built.last.setName('Acme Ltd');
+      await tester.pump();
+      expect(unsaved, findsOneWidget);
+      expect(savedNote, findsNothing);
+    });
+
+    testScreen('a new record says it in the editor it moves to, and another '
+        'record opened after it does not', (tester) async {
+      final router = await pump(tester, stay: true, initial: '/clients/new');
+      built.single.setName('Globex');
+      await tester.pump();
+      await tapSave(tester);
+      expect(pathOf(router), '/clients/$_tmpId/edit');
+      expect(savedNote, findsOneWidget);
+
+      router.go('/clients/c2/edit');
+      await tester.pumpAndSettle();
+      expect(savedNote, findsNothing);
+    });
+
+    testScreen('on a narrow header it is under the title', (tester) async {
+      await pump(tester, stay: true);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      built.last.setName('Acme Inc');
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.text('Client'));
+      final note = tester.getRect(unsaved);
+      expect(note.top, greaterThanOrEqualTo(title.bottom - 1));
+      expect(note.left, title.left);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Edit Record, a record the server kept as sent', () {
     testScreen('stays on the same form, rebased on the stored copy', (
       tester,

@@ -4980,5 +4980,6 @@
   "expense_split_create": ":count Ausgaben erstellen",
   "expense_split_created": ":count Ausgaben aus einem Beleg erstellt",
   "expense_split_pending": "Ihre Aufteilung ist noch nicht erstellt. Speichern erstellt eine einzige Ausgabe.",
-  "expense_split_vendor_emails": "Der Lieferant erhält für jede Ausgabe eine eigene E-Mail."
+  "expense_split_vendor_emails": "Der Lieferant erhält für jede Ausgabe eine eigene E-Mail.",
+  "project_has_no_open_tasks": "Keine offenen Aufgaben mehr in :project"
 }

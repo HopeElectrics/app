@@ -718,7 +718,16 @@ class EntityEditScaffold<T> extends StatelessWidget {
                                 ),
                               ),
                             ] else ...[
-                              Expanded(child: title),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    title,
+                                    UnsavedLabel(vm: vm, underTitle: true),
+                                  ],
+                                ),
+                              ),
                               const SizedBox(width: 12),
                               actions,
                             ],
@@ -769,7 +778,6 @@ class EntityEditScaffold<T> extends StatelessWidget {
                                 ),
                                 child: title,
                               ),
-                              // Wide only: the narrow header has no room.
                               ?titleTrailing?.call(context),
                               UnsavedLabel(vm: vm),
                               const SizedBox(width: 12),
@@ -781,7 +789,16 @@ class EntityEditScaffold<T> extends StatelessWidget {
                               ),
                             ]
                           : [
-                              Expanded(child: title),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    title,
+                                    UnsavedLabel(vm: vm, underTitle: true),
+                                  ],
+                                ),
+                              ),
                               const SizedBox(width: 12),
                               actions,
                             ],

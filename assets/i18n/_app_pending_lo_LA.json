@@ -4978,5 +4978,6 @@
   "expense_split_create": "ສ້າງຄ່າໃຊ້ຈ່າຍ :count ລາຍການ",
   "expense_split_created": "ສ້າງຄ່າໃຊ້ຈ່າຍ :count ລາຍການຈາກໃບຮັບເງິນດຽວ",
   "expense_split_pending": "ການແບ່ງຍັງບໍ່ໄດ້ຖືກສ້າງ. ບັນທຶກຈະສ້າງຄ່າໃຊ້ຈ່າຍດຽວ.",
-  "expense_split_vendor_emails": "ຜູ້ຂາຍຈະໄດ້ຮັບອີເມລ໌ໜຶ່ງສະບັບຕໍ່ແຕ່ລະຄ່າໃຊ້ຈ່າຍ."
+  "expense_split_vendor_emails": "ຜູ້ຂາຍຈະໄດ້ຮັບອີເມລ໌ໜຶ່ງສະບັບຕໍ່ແຕ່ລະຄ່າໃຊ້ຈ່າຍ.",
+  "project_has_no_open_tasks": "ບໍ່ມີວຽກທີ່ເປີດຢູ່ເຫຼືອໃນ :project"
 }

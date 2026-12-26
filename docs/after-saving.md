@@ -50,6 +50,10 @@ What the references do:
 own (the company gateway under Settings) and for tests; passing it opts the
 screen out of all of this.
 
+## An editor that stays open says when it was saved
+
+`UnsavedLabel` at the title reads "Unsaved" while the form is dirty and "Saved · 18:56" once a plain Save has kept the editor open (invoiceninja/app#272): beside the title on a wide header, on a line under it in a side pane or on a phone. The time is `GenericEditViewModel.savedAt`, set by the scaffold when it stays, carried to a rebuilt view model, and to the editor a new record moves to (`_movingSavedAt`: the next editor only, and only for that record). It is not shown while saving or over a rejected save, and it is no live region, since the save's own toast says it.
+
 ## Save never waits for the server
 
 A Windows user on a slow laptop with a large account found saving slower than

@@ -4978,5 +4978,6 @@
   "expense_split_create": "Créer :count dépenses",
   "expense_split_created": ":count dépenses créées à partir d'un seul reçu",
   "expense_split_pending": "La répartition n'est pas encore créée. Enregistrer crée une seule dépense.",
-  "expense_split_vendor_emails": "Le fournisseur recevra un e-mail pour chaque dépense."
+  "expense_split_vendor_emails": "Le fournisseur recevra un e-mail pour chaque dépense.",
+  "project_has_no_open_tasks": "Plus aucune tâche ouverte dans :project"
 }

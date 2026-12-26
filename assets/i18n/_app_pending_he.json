@@ -4893,5 +4893,6 @@
   "expense_split_create": "יצירת :count הוצאות",
   "expense_split_created": ":count הוצאות נוצרו מקבלה אחת",
   "expense_split_pending": "הפיצול עדיין לא נוצר. שמירה תיצור הוצאה אחת.",
-  "expense_split_vendor_emails": "הספק יקבל הודעת דוא\"ל נפרדת על כל הוצאה."
+  "expense_split_vendor_emails": "הספק יקבל הודעת דוא\"ל נפרדת על כל הוצאה.",
+  "project_has_no_open_tasks": "לא נותרו משימות פתוחות ב-:project"
 }

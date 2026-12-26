@@ -25,6 +25,7 @@ import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
+import 'package:admin/utils/formatting.dart';
 
 import '../../../_localization_helper.dart';
 import '../../../_support/device_prefs_test_support.dart';
@@ -81,6 +82,8 @@ class _FakeServices implements Services {
   final AuthRepository auth = _FakeAuth();
   @override
   final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
+  @override
+  Formatter? formatterIfReady(String companyId) => null;
 
   @override
   Object? noSuchMethod(Invocation invocation) =>

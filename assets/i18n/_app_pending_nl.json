@@ -4979,5 +4979,6 @@
   "expense_split_create": ":count uitgaven aanmaken",
   "expense_split_created": ":count uitgaven gemaakt van één bon",
   "expense_split_pending": "Uw splitsing is nog niet aangemaakt. Opslaan maakt één uitgave.",
-  "expense_split_vendor_emails": "De leverancier krijgt voor elke uitgave een aparte e-mail."
+  "expense_split_vendor_emails": "De leverancier krijgt voor elke uitgave een aparte e-mail.",
+  "project_has_no_open_tasks": "Geen openstaande taken meer in :project"
 }

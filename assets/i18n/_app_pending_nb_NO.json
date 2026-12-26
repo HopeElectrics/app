@@ -4986,5 +4986,6 @@
   "expense_split_create": "Opprett :count utgifter",
   "expense_split_created": ":count utgifter opprettet fra én kvittering",
   "expense_split_pending": "Oppdelingen er ikke opprettet ennå. Lagre oppretter én utgift.",
-  "expense_split_vendor_emails": "Leverandøren får én e-post for hver utgift."
+  "expense_split_vendor_emails": "Leverandøren får én e-post for hver utgift.",
+  "project_has_no_open_tasks": "Ingen åpne oppgaver igjen i :project"
 }

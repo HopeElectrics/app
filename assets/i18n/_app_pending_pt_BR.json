@@ -4980,5 +4980,6 @@
   "expense_split_create": "Criar :count despesas",
   "expense_split_created": ":count despesas criadas de um só recibo",
   "expense_split_pending": "A divisão ainda não foi criada. Salvar cria uma única despesa.",
-  "expense_split_vendor_emails": "O fornecedor receberá um e-mail para cada despesa."
+  "expense_split_vendor_emails": "O fornecedor receberá um e-mail para cada despesa.",
+  "project_has_no_open_tasks": "Não há mais tarefas abertas em :project"
 }

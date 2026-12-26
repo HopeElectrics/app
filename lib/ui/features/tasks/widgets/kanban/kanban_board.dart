@@ -23,6 +23,7 @@ import 'package:admin/ui/core/widgets/user_name_label.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
+import 'package:admin/ui/features/tasks/widgets/finished_project_offer.dart';
 import 'package:admin/ui/features/tasks/widgets/kanban/kanban_card.dart';
 import 'package:admin/ui/features/tasks/widgets/kanban/kanban_card_slot.dart';
 import 'package:admin/ui/features/tasks/widgets/kanban/kanban_drag_scroller.dart';
@@ -324,7 +325,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
           // A menu move has no position to point at, so it lands on top —
           // where the user will see it arrive.
           onMoveTo: canEdit
-              ? (s) => vm.moveTask(t, toStatusId: s.id, toTop: true)
+              ? (s) => _moveTask(vm, t, toStatusId: s.id, toTop: true)
               : null,
         );
 
@@ -402,7 +403,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
                   count: col.tasks.length,
                   onExpand: () => _toggleCollapsed(status.id),
                   onAcceptTask: canEdit
-                      ? (task) => vm.moveTask(task, toStatusId: status.id)
+                      ? (task) => _moveTask(vm, task, toStatusId: status.id)
                       : null,
                 ),
               );
@@ -425,7 +426,8 @@ class _KanbanBoardState extends State<KanbanBoard> {
                     : () => _toggleCollapsed(status.id),
                 onAcceptTask: col.isNoStatus
                     ? null
-                    : (task, beforeTaskId) => vm.moveTask(
+                    : (task, beforeTaskId) => _moveTask(
+                        vm,
                         task,
                         toStatusId: status.id,
                         beforeTaskId: beforeTaskId,
@@ -438,6 +440,30 @@ class _KanbanBoardState extends State<KanbanBoard> {
           },
         );
       },
+    );
+  }
+
+  /// [KanbanViewModel.moveTask], then the offer to archive the project whose
+  /// last open task that finished.
+  Future<void> _moveTask(
+    KanbanViewModel vm,
+    Task task, {
+    required String toStatusId,
+    String? beforeTaskId,
+    bool toTop = false,
+  }) async {
+    await vm.moveTask(
+      task,
+      toStatusId: toStatusId,
+      beforeTaskId: beforeTaskId,
+      toTop: toTop,
+    );
+    // Not for a card that only changed its place.
+    if (!mounted || toStatusId == task.statusId) return;
+    await offerToArchiveFinishedProject(
+      context,
+      companyId: vm.companyId,
+      task: task,
     );
   }
 
@@ -633,7 +659,8 @@ class _KanbanBoardState extends State<KanbanBoard> {
                     canEdit: canEdit,
                     scroller: _scroller,
                     accepts: (t) => _laneKey(t) == key,
-                    onDrop: (task, before) => vm.moveTask(
+                    onDrop: (task, before) => _moveTask(
+                      vm,
                       task,
                       toStatusId: cols[i].status.id,
                       beforeTaskId: before,

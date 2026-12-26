@@ -959,6 +959,18 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  DateTime? _savedAt;
+
+  /// When this record was last saved from an editor that stayed open, for the
+  /// "Saved · 18:56" at its title (`UnsavedLabel`). Null until then.
+  DateTime? get savedAt => _savedAt;
+
+  void noteSavedAt(DateTime at) {
+    if (_disposed) return;
+    _savedAt = at;
+    notifyListeners();
+  }
+
   /// Latch the form clean the way a completed [save] does, for a change that
   /// went out another way — a banner Resend — so leaving the form doesn't ask
   /// to discard what was just sent. The next real edit re-arms it.

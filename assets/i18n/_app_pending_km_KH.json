@@ -4890,5 +4890,6 @@
   "expense_split_create": "បង្កើតការចំណាយ :count",
   "expense_split_created": "ការចំណាយ :count ត្រូវបានបង្កើតពីបង្កាន់ដៃមួយ",
   "expense_split_pending": "ការបំបែកមិនទាន់ត្រូវបានបង្កើតទេ។ រក្សាទុកបង្កើតការចំណាយតែមួយ។",
-  "expense_split_vendor_emails": "អ្នកលក់នឹងទទួលបានអ៊ីមែលមួយសម្រាប់ការចំណាយនីមួយៗ។"
+  "expense_split_vendor_emails": "អ្នកលក់នឹងទទួលបានអ៊ីមែលមួយសម្រាប់ការចំណាយនីមួយៗ។",
+  "project_has_no_open_tasks": "គ្មានកិច្ចការបើកនៅសល់ក្នុង :project ទេ"
 }

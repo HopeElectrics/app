@@ -626,6 +626,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         });
       }
     }
+    if (_takeSavedAt(existingId) case final at?) vm.noteSavedAt(at);
     _wire(services, vm);
     setState(() {
       _vm = vm;
@@ -1351,6 +1352,22 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     _formFocus.addListener(listener);
   }
 
+  /// The time a record was saved, on its way to the editor this one moves to:
+  /// `/x/new` to `/x/<id>/edit`, and a `tmp_` id to the real one. One at a
+  /// time, for the next editor only.
+  static ({String key, DateTime at})? _movingSavedAt;
+
+  String _savedAtKey(String id) => '$_companyId|${widget.basePath}/$id';
+
+  void _carrySavedAt(String id, DateTime at) =>
+      _movingSavedAt = (key: _savedAtKey(id), at: at);
+
+  DateTime? _takeSavedAt(String id) {
+    final moving = _movingSavedAt;
+    _movingSavedAt = null;
+    return moving?.key == _savedAtKey(id) ? moving?.at : null;
+  }
+
   /// An editor opened on a `tmp_` id — a new record saved a moment ago,
   /// whose create the outbox is still sending — moves to the record's real
   /// id once it lands, if the form holds no edit: there it reads the
@@ -1407,6 +1424,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       unawaited(_landedSub?.cancel());
       _landedSub = null;
       _checkLanded = null;
+      if (vm.savedAt case final at?) _carrySavedAt(realId, at);
       context.go(
         editorPathAfterCreate(
           basePath: widget.basePath!,
@@ -1765,6 +1783,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     if (!context.mounted) return;
     final existingId = widget.existingId;
     if (existingId != null) {
+      vm.noteSavedAt(DateTime.now());
       // An edit made while the save was out is still only in this form,
       // which stays dirty with it: a reload would throw it away.
       if (vm.editedDuringSave) {
@@ -1822,6 +1841,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         at: DateTime.now(),
       );
     }
+    _carrySavedAt(id, DateTime.now());
     context.go(
       editorPathAfterCreate(
         basePath: widget.basePath!,
@@ -1927,6 +1947,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       fresh,
     );
     next.formUiState.addAll(old.formUiState);
+    if (old.savedAt case final at?) next.noteSavedAt(at);
     _wire(services, next);
     _keeper?.attach(next);
     final offsets = _verticalScrollOffsets(_formKey.currentContext);

@@ -4986,5 +4986,6 @@
   "expense_split_create": "สร้างค่าใช้จ่าย :count รายการ",
   "expense_split_created": "สร้างค่าใช้จ่าย :count รายการจากใบเสร็จเดียว",
   "expense_split_pending": "ยังไม่ได้สร้างรายการที่แบ่ง การบันทึกจะสร้างค่าใช้จ่ายรายการเดียว",
-  "expense_split_vendor_emails": "ผู้ขายจะได้รับอีเมลหนึ่งฉบับต่อค่าใช้จ่ายแต่ละรายการ"
+  "expense_split_vendor_emails": "ผู้ขายจะได้รับอีเมลหนึ่งฉบับต่อค่าใช้จ่ายแต่ละรายการ",
+  "project_has_no_open_tasks": "ไม่มีงานที่ยังเปิดอยู่ใน :project"
 }

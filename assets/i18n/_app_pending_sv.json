@@ -4962,5 +4962,6 @@
   "expense_split_create": "Skapa :count utgifter",
   "expense_split_created": ":count utgifter skapade från ett kvitto",
   "expense_split_pending": "Uppdelningen är inte skapad ännu. Spara skapar en enda utgift.",
-  "expense_split_vendor_emails": "Leverantören får ett mejl för varje utgift."
+  "expense_split_vendor_emails": "Leverantören får ett mejl för varje utgift.",
+  "project_has_no_open_tasks": "Inga öppna uppgifter kvar i :project"
 }

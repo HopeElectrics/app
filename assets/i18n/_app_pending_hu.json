@@ -4929,5 +4929,6 @@
   "expense_split_create": ":count kiadás létrehozása",
   "expense_split_created": ":count kiadás készült egy nyugtából",
   "expense_split_pending": "A felosztás még nem készült el. A mentés egyetlen kiadást hoz létre.",
-  "expense_split_vendor_emails": "A beszállító minden kiadásról külön e-mailt kap."
+  "expense_split_vendor_emails": "A beszállító minden kiadásról külön e-mailt kap.",
+  "project_has_no_open_tasks": "Nincs több nyitott feladat itt: :project"
 }

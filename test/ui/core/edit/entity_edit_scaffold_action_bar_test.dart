@@ -477,7 +477,7 @@ void main() {
       expect(find.text('Unsaved'), findsNothing);
     });
 
-    testWidgets('narrow: never shown', (tester) async {
+    testWidgets('narrow: on its own line under the title', (tester) async {
       final vm = _FakeVM(initialDraft: 'd', original: 'd');
       await _pump(
         tester,
@@ -488,7 +488,7 @@ void main() {
       );
       vm.edit('e');
       await tester.pump();
-      expect(find.text('Unsaved'), findsNothing);
+      expect(find.text('Unsaved'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

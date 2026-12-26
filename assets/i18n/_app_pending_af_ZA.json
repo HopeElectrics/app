@@ -4903,5 +4903,6 @@
   "expense_split_create": "Skep :count uitgawes",
   "expense_split_created": ":count uitgawes uit een kwitansie geskep",
   "expense_split_pending": "Jou verdeling is nog nie geskep nie. Stoor maak een uitgawe.",
-  "expense_split_vendor_emails": "Die verskaffer sal een e-pos vir elke uitgawe kry."
+  "expense_split_vendor_emails": "Die verskaffer sal een e-pos vir elke uitgawe kry.",
+  "project_has_no_open_tasks": "Geen oop take oor in :project nie"
 }

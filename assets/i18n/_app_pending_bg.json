@@ -4891,5 +4891,6 @@
   "expense_split_create": "Създаване на разходи: :count",
   "expense_split_created": "Създадени разходи от една бележка: :count",
   "expense_split_pending": "Разделянето още не е създадено. Запазването създава един разход.",
-  "expense_split_vendor_emails": "Доставчикът ще получи по един имейл за всеки разход."
+  "expense_split_vendor_emails": "Доставчикът ще получи по един имейл за всеки разход.",
+  "project_has_no_open_tasks": "Няма останали отворени задачи в :project"
 }

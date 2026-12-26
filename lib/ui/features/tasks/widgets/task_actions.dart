@@ -13,6 +13,7 @@ import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/tasks/widgets/finished_project_offer.dart';
 import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart'
     show quickLogTaskLabel;
 import 'package:admin/domain/tasks/task_time_move.dart';
@@ -780,6 +781,13 @@ class TaskActions {
         );
         if (changed && context.mounted) {
           Notify.success(context, context.tr('updated_task'));
+          unawaited(
+            offerToArchiveFinishedProject(
+              context,
+              companyId: companyId,
+              task: task,
+            ),
+          );
         }
       case TaskAction.moveTime:
         if (!requireSynced(context, task.id)) return;
@@ -827,6 +835,14 @@ class TaskActions {
           op: () => services.tasks.archive(companyId: companyId, id: task.id),
           undoOp: () =>
               services.tasks.restore(companyId: companyId, id: task.id),
+        );
+        if (!context.mounted) return;
+        unawaited(
+          offerToArchiveFinishedProject(
+            context,
+            companyId: companyId,
+            task: task,
+          ),
         );
       case TaskAction.restore:
         await StandardEntityActions.restore(

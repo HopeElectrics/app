@@ -4986,5 +4986,6 @@
   "expense_split_create": "Krijo :count shpenzime",
   "expense_split_created": "U krijuan :count shpenzime nga një faturë blerjeje",
   "expense_split_pending": "Ndarja nuk është krijuar ende. Ruajtja krijon një shpenzim të vetëm.",
-  "expense_split_vendor_emails": "Kompania do të marrë një email për çdo shpenzim."
+  "expense_split_vendor_emails": "Kompania do të marrë një email për çdo shpenzim.",
+  "project_has_no_open_tasks": "Nuk ka më detyra të hapura në :project"
 }

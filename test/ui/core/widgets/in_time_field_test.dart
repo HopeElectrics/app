@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,5 +113,135 @@ void main() {
       value: const TimeOfDay(hour: 9, minute: 5),
     );
     expect(find.text('9:05 AM'), findsOneWidget);
+  });
+
+  // invoiceninja/app#273.
+  group('stepping the time', () {
+    Future<TextEditingController> editing(
+      WidgetTester tester, {
+      required bool military,
+      TimeOfDay? value = const TimeOfDay(hour: 13, minute: 59),
+      ValueChanged<TimeOfDay?>? onChanged,
+      bool focus = true,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: Scaffold(
+            body: ListView(
+              children: [
+                InTimeField(
+                  value: value,
+                  formatter: _formatter(military: military),
+                  onChanged: onChanged ?? (_) {},
+                ),
+                const SizedBox(height: 3000),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (focus) {
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+      }
+      return tester.widget<TextField>(find.byType(TextField)).controller!;
+    }
+
+    Future<void> wheel(
+      WidgetTester tester,
+      Offset at,
+      double dy,
+      int ms,
+    ) async {
+      final pointer = TestPointer(7, PointerDeviceKind.mouse)..hover(at);
+      await tester.sendEventToBinding(
+        pointer.scroll(Offset(0, dy), timeStamp: Duration(milliseconds: ms)),
+      );
+      await tester.pump();
+    }
+
+    /// Over the character at [offset] of the time.
+    Offset over(WidgetTester tester, int offset) {
+      final editable = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      final caret = editable.getLocalRectForCaret(TextPosition(offset: offset));
+      return editable.localToGlobal(caret.center + const Offset(1, 0));
+    }
+
+    testWidgets('the arrow keys change the part the caret is in', (
+      tester,
+    ) async {
+      final text = await editing(tester, military: true);
+      text.selection = const TextSelection.collapsed(offset: 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(text.text, '14:59');
+      expect(text.selection.textInside(text.text), '14');
+
+      text.selection = const TextSelection.collapsed(offset: 4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(text.text, '15:00', reason: 'minutes carry into the hour');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(text.text, '14:59');
+    });
+
+    testWidgets('AM and PM are a part of their own', (tester) async {
+      final text = await editing(tester, military: false);
+      expect(text.text, '1:59 PM');
+      text.selection = const TextSelection.collapsed(offset: 6);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(text.text, '1:59 AM');
+    });
+
+    testWidgets('the wheel changes the part under the pointer, and leaving '
+        'the field takes it', (tester) async {
+      TimeOfDay? taken;
+      final text = await editing(
+        tester,
+        military: true,
+        onChanged: (t) => taken = t,
+      );
+      await wheel(tester, over(tester, 0), -50, 1000);
+      expect(text.text, '14:59');
+      await wheel(tester, over(tester, 4), 50, 2000);
+      expect(text.text, '14:58');
+      expect(taken, isNull);
+
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+      expect(taken, const TimeOfDay(hour: 14, minute: 58));
+    });
+
+    testWidgets('a smooth wheel is not a run of steps', (tester) async {
+      final text = await editing(tester, military: true);
+      for (var i = 0; i < 6; i++) {
+        await wheel(tester, over(tester, 4), 4, 1000 + i * 10);
+      }
+      // The first move, then 20 more pixels.
+      expect(text.text, '13:57');
+    });
+
+    testWidgets('over a field that is not being edited the page scrolls', (
+      tester,
+    ) async {
+      final text = await editing(tester, military: true, focus: false);
+      await wheel(tester, over(tester, 0), 50, 1000);
+      await tester.pumpAndSettle();
+      expect(text.text, '13:59');
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(list.position.pixels, 50);
+    });
+
+    testWidgets('and over the one being edited it does not', (tester) async {
+      await editing(tester, military: true);
+      await wheel(tester, over(tester, 0), 50, 1000);
+      await tester.pumpAndSettle();
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(list.position.pixels, 0);
+    });
   });
 }

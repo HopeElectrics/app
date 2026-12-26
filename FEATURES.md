@@ -253,6 +253,7 @@ the honest default.
 | Billing-doc edit — items-section FAB → tabbed multi-select picker (Products / Tasks / Expenses; tasks client-scoped to uninvoiced, expenses to billable and uninvoiced (`client_status=pending`, never non-billable overhead), the filter in the query so an older unbilled row is not lost behind 250 newer billed ones; exclude already-attached; Select All per tab; projectId carry-over) — Tasks / Expenses on invoice / quote / credit / recurring, products only on a PO | 🟡 | 🟡 | ✅ | ✅ | React and v1 offer logged tasks and expenses on the invoice only |
 | Billing-doc edit — Add Items sorted by item, price or a product custom field (an article number), remembered | ❌ | ❌ | ✅ | | Beta feedback |
 | Billing-doc edit — the product pickers (Add Items, the line item table) also find a product by the name of its tag | ❌ | ❌ | ✅ | | invoiceninja discussion 13369 |
+| Editors — "Unsaved" and "Saved · 18:56" at the title, under it in a side pane and on a phone | ❌ | ❌ | ✅ | | invoiceninja/app#272; docs/after-saving.md |
 | Billing-doc edit — create a product from the items picker (`Create "<text>"`, prefilled dialog) | ✅ | — | ✅ | | |
 | Billing-doc edit — scan a product's barcode with the phone's camera in Add Items (the code searched like typed text; the one product whose key or custom field is the code ticked; iOS 16+ and store Android builds) | ❌ | ❌ | ✅ | | invoiceninja#2579, docs/barcode-scanning.md |
 | Billing-doc edit — default items tab (Products / Tasks) as a device preference | ✅ | — | ✅ | | |
@@ -490,6 +491,7 @@ the honest default.
 | Project — analytics tab: forecast (finish date, days ahead/behind, velocity), burn-up (hours or money, every line switchable, due-date marker), money (margin, budget vs actual, billing progress), time (hours, health and its inputs, team and task distribution, velocity), expenses (by category, cumulative) | ✅ | ❌ | ✅ | | One scrolling tab (React develop folds its Money / Time / Expenses tabs into one). A figure over nothing reads as a dash, not the server's 0; a user who may not see money gets the forecast and the hours burn-up, from their own time (`docs/project-analytics.md`) |
 | Project — estimated vs. logged hours card, and the estimate as a dashed burn-up line | ✅ | ❌ | ✅ | | |
 | Project — quick-add a task from the Tasks card (Enter adds, keeps focus; first status, project's client + rate) | ✅ | ❌ | ✅ | | |
+| Project — finishing its last open task offers to archive it | ❌ | ❌ | ✅ | | invoiceninja/app#264; docs/tasks-views.md |
 | Project — start a timer on a new task from the quick-add (created running, In progress; replaces the Tasks list's New there) | — | — | ✅ | | |
 | Project — hours follow the device hours-format preference (decimal / H:MM); Details shows an inherited task rate with its source | — | — | ✅ | | |
 | Project — documents / attachments | ✅ | ✅ | ✅ | ✅ | |
@@ -587,6 +589,7 @@ the honest default.
 | Task — merge the selected tasks into one (its time, descriptions and estimate; the others emptied and archived) | ❌ | ❌ | ✅ | | invoiceninja#4926, #12286; online only, one client, no overlapping time |
 | Task — move some of its time to another task (⋮ → Move Time) | ❌ | ❌ | ✅ | | invoiceninja#9205; online only, not a running entry, not to or from an invoiced task |
 | Task — generated line items carry the project header + time-log details per Task Settings (`invoice_task_project` / `_project_header` / `_datelog` / `_timelog` / `_hours` / `_item_description`) | 🟡 | ✅ | ✅ | | |
+| Time fields — the mouse wheel and the up / down keys change the hour or the minutes | ❌ | ❌ | ✅ | | invoiceninja/app#273 |
 | Task — list `client:` filter | ✅ | ✅ | ✅ | | |
 | Task — status colors | ✅ | ✅ | ✅ | ✅ | |
 | Task — change the status from a list row's or kanban card's ⋮ menu | ❌ | ❌ | ✅ | | Beta feedback |

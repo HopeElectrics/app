@@ -4893,5 +4893,6 @@
   "expense_split_create": "Utwórz wydatki: :count",
   "expense_split_created": "Wydatki utworzone z jednego paragonu: :count",
   "expense_split_pending": "Podział nie został jeszcze utworzony. Zapis utworzy jeden wydatek.",
-  "expense_split_vendor_emails": "Dostawca otrzyma osobny e-mail dla każdego wydatku."
+  "expense_split_vendor_emails": "Dostawca otrzyma osobny e-mail dla każdego wydatku.",
+  "project_has_no_open_tasks": "Brak otwartych zadań w projekcie :project"
 }

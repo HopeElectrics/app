@@ -4964,5 +4964,6 @@
   "expense_split_create": "Creează cheltuieli: :count",
   "expense_split_created": "Cheltuieli create dintr-un singur bon: :count",
   "expense_split_pending": "Împărțirea nu a fost încă creată. Salvarea creează o singură cheltuială.",
-  "expense_split_vendor_emails": "Furnizorul va primi câte un e-mail pentru fiecare cheltuială."
+  "expense_split_vendor_emails": "Furnizorul va primi câte un e-mail pentru fiecare cheltuială.",
+  "project_has_no_open_tasks": "Nu mai există sarcini deschise în :project"
 }
