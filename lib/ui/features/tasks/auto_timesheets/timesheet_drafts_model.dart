@@ -65,7 +65,7 @@ class DraftRow {
   final bool kept;
 
   /// The other companies as sure of this time as this one: it is nobody's
-  /// until the user says so.
+  /// until the user says so, or picked this one for it before.
   final List<DraftedElsewhere> alsoFor;
 
   /// Time that may be this, logged already on a task that isn't the user's.
@@ -173,16 +173,16 @@ class DraftsApproved {
     required this.companyId,
     required this.day,
     required this.outcome,
-    required this.learnedBefore,
-    required this.learnedAfter,
+    required this.taught,
     required this.said,
   });
 
   final String companyId;
   final Date day;
   final ApprovalOutcome outcome;
-  final String learnedBefore;
-  final String learnedAfter;
+
+  /// The choices it taught, each with what was known before.
+  final List<({LearnedChoice taught, LearnedChoice? before})> taught;
 
   /// By [DraftRow.key], for an Undo to put back.
   final Map<DraftApproval, (int, DraftSaid)> said;
@@ -767,16 +767,72 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// The same of every company, with a line or not, less nothing.
   List<DraftedElsewhere> _sureThere = const [];
 
-  /// Those of [sure] that have some of [spans] too.
+  /// Those of [sure] that have some of [r]'s time too, less what the user's
+  /// earlier picks place here over them.
   static List<DraftedElsewhere> _alsoFor(
-    List<TimeSpan> spans,
+    DraftRow r,
     List<DraftedElsewhere> sure,
   ) => [
     for (final o in sure)
-      if (_lengthOf(spans) - _lengthOf(subtractSpans(spans, o.spans)) >=
-          kDraftMinLength)
-        o,
+      if (_lengthOf(_contested(r, r.spans, o)) >= kDraftMinLength) o,
   ];
+
+  /// The part of [spans], time of [r]'s, that [o] is as sure of.
+  static List<TimeSpan> _contested(
+    DraftRow r,
+    List<TimeSpan> spans,
+    DraftedElsewhere o,
+  ) {
+    final both = _shared(spans, o.spans);
+    if (both.isEmpty) return both;
+    final picked = [
+      for (final g in r.draft.grounds)
+        if (g.reason.pickedAt != null && g.destinationKey == r.destination?.key)
+          g,
+    ];
+    if (picked.isEmpty) return both;
+    // Theirs is of the whole day.
+    final near = [
+      for (final g in o.grounds)
+        if (g.spans.any((s) => both.any((b) => spansOverlap(s, b)))) g,
+    ];
+    return subtractSpans(both, [
+      for (final mine in picked)
+        // A glance there says nothing against it.
+        ...subtractSpans(mine.spans, [
+          for (final theirs in near)
+            if (!mine.settledOver(theirs)) ...theirs.spans,
+        ]),
+    ]);
+  }
+
+  static List<TimeSpan> _shared(List<TimeSpan> a, List<TimeSpan> b) =>
+      subtractSpans(a, subtractSpans(a, b));
+
+  /// What approving [r] is remembered for: what most of it was about, or,
+  /// where another company claims it, the part it claims most of. So each part
+  /// of a mixed draft is settled in turn.
+  DraftEvidence taughtBy(DraftRow r) {
+    var most = r.draft.evidence.first;
+    if (_alsoFor(r, _sureThere).isEmpty) return most;
+    var claimed = Duration.zero;
+    for (final e in r.draft.evidence) {
+      final subject = _subjectOf(e);
+      if (subject.titleKey.isEmpty && subject.seriesKey.isEmpty) continue;
+      final spans = unionSpans([
+        for (final g in r.draft.grounds)
+          if (g.subject == subject) ...g.spans,
+      ]);
+      for (final o in _sureThere) {
+        final length = _lengthOf(_contested(r, spans, o));
+        if (length > claimed) (most, claimed) = (e, length);
+      }
+    }
+    return most;
+  }
+
+  static DraftSubject _subjectOf(DraftEvidence e) =>
+      draftSubjectOf(appId: e.appId, title: e.title, eventKey: e.eventKey);
 
   /// The name of the company shown; blank where it is the only one.
   String get companyName =>
@@ -908,7 +964,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       ];
       const list = ListEquality<Object>();
       final same = list.equals(parts(said), parts(_theirs));
-      if (same && list.equals(parts(found), parts(_sureThere))) return;
+      List<Object> grounds(List<DraftedElsewhere> all) => [
+        for (final o in all) ...[o.companyId, ...o.spans, ...o.grounds],
+      ];
+      if (same && list.equals(grounds(found), grounds(_sureThere))) return;
       _sureThere = found;
       _theirs = said;
       notifyListeners();
@@ -1146,7 +1205,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     // Said by the user, it is between nothing.
     if (row.chosen) return row;
     final alsoFor = row.sure
-        ? _alsoFor(spans, _sureThere)
+        ? _alsoFor(row, _sureThere)
         : const <DraftedElsewhere>[];
     final possible = _maybeAll;
     final maybe = perhapsLogged(
@@ -1413,7 +1472,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
       final LoggedOnOthers(ours: elsewhere, :maybe) =
           await loadLoggedElsewhere?.call(companyId, day) ??
           const LoggedOnOthers();
-      final learned = await _resolvedLearning(companyId);
+      final learned = await TimesheetLearningStore.decode(
+        learning.value,
+      ).of(companyId).resolved(resolveTaskId);
       final reviewed = await records.reviewedAt(companyId: companyId, day: day);
       twice = await _twiceOn(companyId, day, tasks, elsewhere);
       _settleRounded(tasks);
@@ -1680,34 +1741,6 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final e in events ?? _events)
         if (!_notWorkMeetings.contains(e.logKey)) ?_meeting(e, day, rows),
   ];
-
-  /// [companyId]'s rules and choices, a task made offline by its real id.
-  Future<TimesheetLearning> _resolvedLearning(String companyId) async {
-    final l = TimesheetLearningStore.decode(learning.value).of(companyId);
-    if (!l.learned.any((c) => _tempTask(c.destination) != null)) return l;
-    return TimesheetLearning(
-      rules: l.rules,
-      learned: [
-        for (final c in l.learned)
-          if (_tempTask(c.destination) case final id?)
-            LearnedChoice(
-              appId: c.appId,
-              titleKey: c.titleKey,
-              destination: ExistingTaskDestination(await resolveTaskId(id)),
-              count: c.count,
-              lastUsed: c.lastUsed,
-            )
-          else
-            c,
-      ],
-    );
-  }
-
-  static String? _tempTask(TimesheetDestination d) => switch (d) {
-    ExistingTaskDestination(:final taskId) when taskId.startsWith('tmp_') =>
-      taskId,
-    _ => null,
-  };
 
   /// [e] as the engine takes it: the part on [day], less when the user was
   /// away or idle (that is offered as Away, with the meeting's name).
@@ -2346,6 +2379,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final companyId = _companyId;
     final keys = [for (final r in picked) r.key];
     final said = {for (final key in keys) key: _saidOf(key)};
+    // Approved by itself, one that another company claims too is the user's
+    // word as much as a place picked.
+    final alone = picked.length == 1 && !unseen;
+    final teaches = {
+      for (final r in picked)
+        if (r.remember && (r.chosen || (alone && r.alsoFor.isNotEmpty)))
+          r.key: taughtBy(r),
+    };
     _approving = true;
     _loggingMeetings = {
       for (final r in picked) r.draft.evidence.first.eventKey,
@@ -2368,7 +2409,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (sure != null) {
         picked = [
           for (final r in picked)
-            if (r.chosen || _alsoFor(r.spans, sure).isEmpty) r,
+            if (r.chosen || _alsoFor(r, sure).isEmpty) r,
         ];
         if (picked.isEmpty) return null;
       }
@@ -2376,7 +2417,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
         for (final r in picked) r.destination!,
       ]);
       return await _inTurn(
-        () => _approve(companyId, day, picked, said, same, toReview, roundings),
+        () => _approve(
+          companyId,
+          day,
+          picked,
+          said,
+          same,
+          toReview,
+          roundings,
+          teaches,
+        ),
       );
     } finally {
       _approving = false;
@@ -2393,6 +2443,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     void Function() same,
     List<TimeSpan> toReview,
     Map<String, TaskRounding> roundings,
+    Map<int, DraftEvidence> teaches,
   ) async {
     same();
     final stale = _mayBeStale;
@@ -2461,8 +2512,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       ),
     );
     await _claim(companyId, day, spans);
-    final before = learning.value;
-    final after = await _learn(companyId, outcome, byDraft);
+    final taught = await _learn(companyId, outcome, byDraft, teaches);
     if (_shows(companyId, day)) {
       if (outcome.approved.isNotEmpty) _dealt = true;
       _drop([for (final d in outcome.approved) byDraft[d]!.key]);
@@ -2471,8 +2521,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       companyId: companyId,
       day: day,
       outcome: outcome,
-      learnedBefore: before,
-      learnedAfter: after,
+      taught: taught,
       said: {
         for (final d in outcome.approved)
           d: (byDraft[d]!.key, said[byDraft[d]!.key]!),
@@ -2541,44 +2590,54 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
   }
 
-  /// Remembers where the user sent what each picked draft mostly was: a
+  /// Remembers where the user sent what each draft of [teaches] was about: a
   /// document, or a meeting's series. Best effort: the time is logged.
-  Future<String> _learn(
+  Future<List<({LearnedChoice taught, LearnedChoice? before})>> _learn(
     String companyId,
     ApprovalOutcome outcome,
     Map<DraftApproval, DraftRow> byDraft,
+    Map<int, DraftEvidence> teaches,
   ) async {
-    final before = learning.value;
     try {
-      final store = TimesheetLearningStore.decode(before);
-      var learned = store.of(companyId);
+      final store = TimesheetLearningStore.decode(learning.value);
+      final before = store.of(companyId);
+      var learned = before;
+      final keys = <(String, String)>{};
       for (final c in outcome.changes) {
         for (final d in c.drafts) {
-          final row = byDraft[d]!;
-          if (!row.chosen || !row.remember) continue;
-          final main = row.draft.evidence.first;
-          final meeting = main.eventKey.isNotEmpty;
-          final titleKey = meeting
-              ? ActivityEvent(key: main.eventKey, title: '').seriesKey
-              : activityTitleKey(main.title);
-          if (titleKey.isEmpty) continue;
+          final about = teaches[byDraft[d]!.key];
+          if (about == null) continue;
+          final (:appId, :titleKey, :seriesKey) = _subjectOf(about);
+          final meeting = seriesKey.isNotEmpty;
+          final key = (
+            meeting ? kCalendarAppId : appId,
+            meeting ? seriesKey : titleKey,
+          );
+          if (key.$2.isEmpty) continue;
           learned = learned.learn(
-            appId: meeting ? kCalendarAppId : main.appId,
-            titleKey: titleKey,
+            appId: key.$1,
+            titleKey: key.$2,
             destination: ExistingTaskDestination(c.taskId),
             at: _now().toUtc(),
           );
+          keys.add(key);
         }
       }
-      final after = store.withCompany(companyId, learned).encode();
-      if (learned.learned.equals(store.of(companyId).learned)) return before;
-      await setLearning(after);
-      return after;
+      if (learned.learned.equals(before.learned)) return const [];
+      await setLearning(store.withCompany(companyId, learned).encode());
+      return [
+        for (final (appId, titleKey) in keys)
+          if (learned.choiceFor(appId, titleKey) case final taught?)
+            (taught: taught, before: before.choiceFor(appId, titleKey)),
+      ];
     } catch (e, st) {
       _log.warning('remembering a choice failed: ${e.runtimeType}', null, st);
-      return learning.value;
+      return const [];
     }
   }
+
+  /// What Undo took back, for an Undo of what was approved after it.
+  final List<({LearnedChoice taught, LearnedChoice? before})> _untaught = [];
 
   /// Takes [approval] back: its entries, the time dealt with, the record rows
   /// that have time left again, and what it taught, unless something else was
@@ -2612,10 +2671,26 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (!_disposed) notifyListeners();
     }
     final all = undone.length == approval.outcome.changes.length;
-    if (all &&
-        learning.value == approval.learnedAfter &&
-        approval.learnedAfter != approval.learnedBefore) {
-      await setLearning(approval.learnedBefore);
+    if (all && approval.taught.isNotEmpty) {
+      final store = TimesheetLearningStore.decode(learning.value);
+      final now = store.of(approval.companyId);
+      var learned = now;
+      for (final (:taught, before: known) in approval.taught) {
+        var before = known;
+        // Nor back to one taken back before this.
+        for (final gone in _untaught.reversed) {
+          if (before != null && before.isSameAs(gone.taught)) {
+            before = gone.before;
+          }
+        }
+        learned = learned.untaught(taught, before);
+      }
+      _untaught.addAll(approval.taught);
+      if (!identical(learned, now)) {
+        await setLearning(
+          store.withCompany(approval.companyId, learned).encode(),
+        );
+      }
     }
     return all;
   });

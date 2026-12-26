@@ -116,6 +116,7 @@ void main() {
         ];
       },
       loadProjects: (_) async => const [],
+      resolveTaskId: tasks.resolveId,
       loggedOnOthers: (id, _) async =>
           id == 'nw' ? theirs : const LoggedOnOthers(),
       openedHere: (id) async => !unopened.contains(id),
@@ -528,6 +529,280 @@ void main() {
     await settle();
     expect(alsoFor(model.rows.single), ['Mine']);
     expect(model.sureRows, isEmpty);
+  });
+
+  /// The user's earlier pick of [taskId], [daysAgo], for what a title starts
+  /// with.
+  TimesheetLearning picked(String taskId, String key, {int daysAgo = 1}) =>
+      TimesheetLearning(
+        learned: [
+          LearnedChoice(
+            appId: 'com.figma.Desktop',
+            titleKey: key,
+            destination: ExistingTaskDestination(taskId),
+            count: 1,
+            lastUsed: _at(9).subtract(Duration(days: daysAgo)),
+          ),
+        ],
+      );
+  void learned(Map<String, TimesheetLearning> byCompany) =>
+      learning.value = TimesheetLearningStore(byCompany).encode();
+
+  test('a place picked here is remembered: the next time is sure here, and '
+      'still to check there', () async {
+    final mine = await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    expect(model.sureRows, isEmpty);
+    model.assign(model.rows.single, ExistingTaskDestination(mine.id));
+    await model.approve(model.rows);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(12), _at(13), 'Billing portal v2'),
+    ]);
+    await settle(300);
+    expect(alsoFor(model.rows.single), isEmpty);
+    expect(model.sureRows, hasLength(1));
+    expect(line(), isEmpty, reason: 'said once');
+    model.show(companyId: 'nw', day: _day);
+    await settle();
+    expect(alsoFor(model.rows.single), ['Mine']);
+    expect(model.sureRows, isEmpty);
+    // And Approve all, which asks the others itself, takes it.
+    model.show(companyId: 'co', day: _day);
+    await settle();
+    final done = await model.approve(model.sureRows, unseen: true);
+    expect(done!.outcome.approved, hasLength(1));
+  });
+
+  test('with Next time unticked it is asked again', () async {
+    final mine = await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    model.assign(model.rows.single, ExistingTaskDestination(mine.id));
+    model.setRemember(model.rows.single, false);
+    await model.approve(model.rows);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(12), _at(13), 'Billing portal v2'),
+    ]);
+    await settle(300);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+  });
+
+  for (final later in ['co', 'nw']) {
+    test('picked in both, the later pick wins: $later', () async {
+      final mine = await task('co', 'Billing portal');
+      final other = await task('nw', 'Billing portal');
+      learned({
+        'co': picked(
+          mine.id,
+          'billing portal v2',
+          daysAgo: later == 'co' ? 1 : 5,
+        ),
+        'nw': picked(other.id, 'billing portal v2', daysAgo: 3),
+      });
+      await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+      expect(model.sureRows, hasLength(later == 'co' ? 1 : 0));
+      model.show(companyId: 'nw', day: _day);
+      await settle();
+      expect(model.sureRows, hasLength(later == 'nw' ? 1 : 0));
+    });
+  }
+
+  test('a pick for a file name says nothing of a client of the other company '
+      'named beside it', () async {
+    final mine = await task('co', 'Website');
+    learned({'co': picked(mine.id, 'index.html')});
+    await show([
+      _rec(_at(9), _at(10), 'index.html - Globex'),
+      _rec(_at(12), _at(13), 'index.html'),
+    ]);
+    expect(
+      [for (final r in model.rows) alsoFor(r)],
+      [
+        ['Northwind Studio'],
+        <String>[],
+      ],
+    );
+    expect(model.sureRows.single.spans.first.start, _at(12));
+  });
+
+  test('a rule in the other company is not outweighed by a pick', () async {
+    final mine = await task('co', 'Billing portal');
+    final other = await task('nw', 'Billing portal');
+    learned({
+      'co': picked(mine.id, 'billing portal v2'),
+      'nw': TimesheetLearning(
+        rules: [
+          TimesheetRule(
+            id: 'r',
+            contains: 'billing',
+            destination: ExistingTaskDestination(other.id),
+          ),
+        ],
+      ),
+    });
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+    expect(model.sureRows, isEmpty);
+  });
+
+  test(
+    'a pick made with a new task counts in both once it is synced',
+    () async {
+      await task('co', 'Billing portal');
+      final other = await task('nw', 'Billing portal');
+      // Made offline, and since synced under the id the task has now.
+      await db.idRemapDao.remember(
+        entityType: 'task',
+        tempId: 'tmp_gone',
+        realId: other.id,
+        now: 0,
+      );
+      final mine = (await tasks.watchAllActive(companyId: 'co').first).single;
+      learned({
+        'co': picked(mine.id, 'billing portal v2', daysAgo: 5),
+        'nw': picked('tmp_gone', 'billing portal v2'),
+      });
+      await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+      expect(alsoFor(model.rows.single), ['Northwind Studio']);
+      model.show(companyId: 'nw', day: _day);
+      await settle();
+      expect(model.sureRows, hasLength(1));
+    },
+  );
+
+  test('a file picked here says nothing of the meeting it was open in, picked '
+      'there', () async {
+    final mine = await task('co', 'Notes');
+    final other = await task('nw', 'Retainer');
+    learned({
+      'co': picked(mine.id, 'todo.md'),
+      'nw': TimesheetLearning(
+        learned: [
+          LearnedChoice(
+            appId: kCalendarAppId,
+            titleKey: 'device:weekly',
+            destination: ExistingTaskDestination(other.id),
+            count: 1,
+            lastUsed: _at(9).subtract(const Duration(days: 21)),
+          ),
+        ],
+      ),
+    });
+    // In the other company alone: a meeting the shown one doesn't match gives
+    // way to the file there.
+    await show([
+      _rec(_at(9), _at(10), 'todo.md'),
+      ActivityRecord(
+        appId: kCalendarAppId,
+        appName: '',
+        event: const ActivityEvent(key: 'device:weekly@1', title: 'Weekly'),
+        start: _at(9),
+        end: _at(10),
+        gaps: const [],
+      ),
+    ]);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+    expect(model.sureRows, isEmpty);
+  });
+
+  test('approving one by itself is remembered, and its Undo forgets it, '
+      'whatever was approved since', () async {
+    await task('co', 'Billing portal');
+    await task('co', 'Alpha site');
+    await task('nw', 'Billing portal');
+    await task('nw', 'Alpha site');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(11), _at(12), 'Alpha site v2'),
+    ]);
+    List<String> known() => [
+      for (final c in TimesheetLearningStore.decode(
+        learning.value,
+      ).of('co').learned)
+        c.titleKey,
+    ];
+    final first = await model.approve([model.rows.first]);
+    await settle();
+    final second = await model.approve([model.rows.single]);
+    expect(known(), unorderedEquals(['billing portal v2', 'alpha site v2']));
+    expect(await model.undo(first!), isTrue);
+    expect(known(), ['alpha site v2']);
+    expect(await model.undo(second!), isTrue);
+    expect(known(), isEmpty);
+    await settle(300);
+    expect([for (final r in model.rows) alsoFor(r).length], [1, 1]);
+  });
+
+  test('undone first to last, two approvals of one document leave no choice '
+      'behind', () async {
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(12), _at(13), 'Billing portal v2'),
+    ]);
+    final first = await model.approve([model.rows.first]);
+    await settle();
+    final again = model.rows.single;
+    model.assign(again, again.destination!);
+    final second = await model.approve(model.rows);
+    expect(await model.undo(first!), isTrue);
+    expect(await model.undo(second!), isTrue);
+    expect(
+      TimesheetLearningStore.decode(learning.value).of('co').learned,
+      isEmpty,
+    );
+  });
+
+  test('of a draft of short documents, the one still claimed is taught, '
+      'however short', () async {
+    final mine = await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    learned({'co': picked(mine.id, 'billing portal a')});
+    await show([
+      _rec(_at(9), _at(9, 4), 'Billing portal a'),
+      _rec(_at(9, 4), _at(9, 7), 'Billing portal b'),
+      _rec(_at(9, 7), _at(9, 10), 'Billing portal c'),
+    ]);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+    expect(model.taughtBy(model.rows.single).title, isNot('Billing portal a'));
+  });
+
+  test('a draft of two documents is settled in two goes', () async {
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    List<ActivityRecord> both(int h) => [
+      _rec(_at(h), _at(h, 40), 'Billing portal v2'),
+      _rec(_at(h, 40), _at(h + 1), 'Billing portal plan'),
+    ];
+    await show(both(9));
+    expect(model.taughtBy(model.rows.single).title, 'Billing portal v2');
+    await model.approve(model.rows);
+    await db.activityRecordsDao.insertAll(both(11));
+    await settle(300);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+    expect(model.taughtBy(model.rows.single).title, 'Billing portal plan');
+    await model.approve(model.rows);
+    await db.activityRecordsDao.insertAll(both(14));
+    await settle(300);
+    expect(model.sureRows, hasLength(1));
+    expect(alsoFor(model.rows.single), isEmpty);
+  });
+
+  test('one settled by a pick stays so with an end moved over other '
+      'time', () async {
+    final mine = await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    learned({'co': picked(mine.id, 'billing portal v2')});
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(10), _at(10, 30), 'logo.ai'),
+    ]);
+    model.resize(model.rows.first, end: _at(10, 15));
+    await settle();
+    expect(alsoFor(model.rows.first), isEmpty);
+    expect(model.sureRows, hasLength(1));
   });
 
   test('one sure before an end was moved is not kept from the other '

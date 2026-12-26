@@ -119,6 +119,7 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
       loggedOnOthers: services.loggedOnOthersSince,
       loadClients: loadClients,
       loadProjects: loadProjects,
+      resolveTaskId: services.tasks.resolveId,
     ),
     resolveTaskId: services.tasks.resolveId,
     mayCreate: (companyId) {

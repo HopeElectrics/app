@@ -1,5 +1,7 @@
 import 'dart:math' show max;
 
+import 'package:collection/collection.dart' show ListEquality, SetEquality;
+
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
@@ -73,20 +75,111 @@ enum MatchTier {
 /// id, the learned title key or meeting series, the name or number, the
 /// domain, or the title key history found.
 class DraftReason {
-  const DraftReason(this.tier, this.matched);
+  const DraftReason(this.tier, this.matched, {this.pickedAt, this.loggedAt});
 
   final MatchTier tier;
   final String matched;
 
-  @override
-  bool operator ==(Object other) =>
-      other is DraftReason && other.tier == tier && other.matched == matched;
+  /// When the user last picked the place, for a learned choice of theirs.
+  final DateTime? pickedAt;
+
+  /// When a meeting of the series was last logged there, for one of a series.
+  final DateTime? loggedAt;
 
   @override
-  int get hashCode => Object.hash(tier, matched);
+  bool operator ==(Object other) =>
+      other is DraftReason &&
+      other.tier == tier &&
+      other.matched == matched &&
+      other.pickedAt == pickedAt &&
+      other.loggedAt == loggedAt;
+
+  @override
+  int get hashCode => Object.hash(tier, matched, pickedAt, loggedAt);
 
   @override
   String toString() => '${tier.name}($matched)';
+}
+
+/// What some recorded time was about: a document by the part of its title that
+/// is remembered, or a meeting by its series.
+typedef DraftSubject = ({String appId, String titleKey, String seriesKey});
+
+DraftSubject draftSubjectOf({
+  required String appId,
+  required String title,
+  String eventKey = '',
+}) => (
+  appId: appId,
+  titleKey: activityTitleKey(title),
+  seriesKey: eventKey.isEmpty
+      ? ''
+      : ActivityEvent(key: eventKey, title: '').seriesKey,
+);
+
+/// Why one part of a draft goes where it does, to weigh one company's draft
+/// against another's (docs/automatic-timesheets.md § Another company's drafts
+/// are a line, never rows).
+class DraftGround {
+  const DraftGround({
+    required this.spans,
+    required this.subject,
+    required this.destinationKey,
+    required this.reason,
+    this.named = const {},
+  });
+
+  final List<TimeSpan> spans;
+  final DraftSubject subject;
+  final String destinationKey;
+  final DraftReason reason;
+
+  /// The names, numbers and domains it holds, whatever placed it.
+  final Set<String> named;
+
+  /// Whether the user's own pick places the time both hold here, and not in
+  /// [other]'s company: the pick was for the very thing [other] is about, there
+  /// is no rule there, and it came after whatever the user did with it there. A
+  /// pick for a document stands for its title key alone, so a name found
+  /// beside it ("index.html — Initech") is not answered by it.
+  bool settledOver(DraftGround other) {
+    final at = reason.pickedAt;
+    if (at == null || other.subject != subject) return false;
+    if (other.reason.tier == MatchTier.rule) return false;
+    for (final there in [other.reason.pickedAt, other.reason.loggedAt]) {
+      if (there != null && !at.isAfter(there)) return false;
+    }
+    return reason.matched == subject.seriesKey ||
+        other.named.every((n) => _inKey(subject.titleKey, n));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DraftGround &&
+      const ListEquality<TimeSpan>().equals(other.spans, spans) &&
+      other.subject == subject &&
+      other.destinationKey == destinationKey &&
+      other.reason == reason &&
+      const SetEquality<String>().equals(other.named, named);
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(spans),
+    subject,
+    destinationKey,
+    reason,
+    Object.hashAllUnordered(named),
+  );
+}
+
+/// Whether [named], as a match says it, is in the title key [key]: a number
+/// with letters matches without the # it is said with.
+bool _inKey(String key, String named) {
+  final n = named.toLowerCase();
+  return _hasWord(key, n) ||
+      (n.startsWith('#') &&
+          n.contains(RegExp('[a-z]')) &&
+          _hasWord(key, n.substring(1)));
 }
 
 /// One place a draft's time could go, and why.
@@ -138,6 +231,7 @@ class TimesheetDraft {
     this.destination,
     this.suggestedName = '',
     this.heldKey,
+    this.grounds = const [],
   });
 
   /// The worked time, earliest first; idle and away inside are left out.
@@ -158,6 +252,10 @@ class TimesheetDraft {
 
   /// The key it was held under (`draftTimesheet(held:)`), else null.
   final int? heldKey;
+
+  /// Why each part of it that is surely one place's goes there; none for what
+  /// matched nothing.
+  final List<DraftGround> grounds;
 
   DateTime get start => spans.first.start;
   DateTime get end => spans.last.end;
@@ -661,7 +759,36 @@ TimesheetDraft _draftOf(List<_Segment> group, {int? heldKey}) {
     evidence: evidence,
     heldKey: heldKey,
     suggestedName: name,
+    grounds: _groundsOf(group),
   );
+}
+
+List<DraftGround> _groundsOf(List<_Segment> group) {
+  // One match for every record with the same app, title and meeting.
+  final byMatch = <_Match, List<_Segment>>{};
+  for (final s in group) {
+    if (s.match.candidates.isNotEmpty &&
+        s.match.confidence == DraftConfidence.sure) {
+      (byMatch[s.match] ??= []).add(s);
+    }
+  }
+  return [
+    for (final MapEntry(key: match, value: segments) in byMatch.entries)
+      if (segments.first.record case final r)
+        DraftGround(
+          spans: unionSpans([
+            for (final s in segments) (start: s.start, end: s.end),
+          ]),
+          subject: draftSubjectOf(
+            appId: r.appId,
+            title: r.title ?? '',
+            eventKey: r.event?.key ?? '',
+          ),
+          destinationKey: match.key,
+          reason: match.candidates.first.reason,
+          named: match.named,
+        ),
+  ];
 }
 
 /// [activityTitleKey]'s part of [title], in its own case: a new task's name.
@@ -684,9 +811,17 @@ const _kUnassigned = 'unassigned';
 const _kNotWork = 'not_work';
 
 class _Match {
-  _Match(this.candidates, {this.notWork = false, this.forceCheck = false});
+  _Match(
+    this.candidates, {
+    this.notWork = false,
+    this.forceCheck = false,
+    this.named = const {},
+  });
 
   final List<DraftCandidate> candidates;
+
+  /// Every name, number and domain found, those of dropped candidates too.
+  final Set<String> named;
   final bool notWork;
 
   /// A rule or learned choice named a task that is gone, archived or
@@ -919,7 +1054,7 @@ class _Matcher {
       if (stale) forceCheck = true;
       return DraftCandidate(
         to,
-        DraftReason(MatchTier.learned, matched),
+        DraftReason(MatchTier.learned, matched, pickedAt: c.lastUsed),
         score: c.count,
       );
     }
@@ -939,7 +1074,7 @@ class _Matcher {
           case final c?) {
         picked = learnedFrom(c, e.seriesKey);
       }
-      if (picked != null) found.add(picked);
+      var logged = 0;
       final series = <Task>[];
       final scopes = <(String, String)>{};
       for (final t in _tasks.values) {
@@ -949,7 +1084,25 @@ class _Matcher {
         if ((at > 0 ? meta.substring(0, at) : meta) != e.seriesKey) continue;
         // One that can take no more time still says who it was for.
         scopes.add((_clientOfTask(t), t.projectId));
+        logged = max(logged, _lastStart(t));
         if (_open(t) && !t.isInvoiced) series.add(t);
+      }
+      final loggedAt = logged == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(logged, isUtc: true);
+      if (picked case DraftCandidate(:final destination, :final reason)) {
+        found.add(
+          DraftCandidate(
+            destination,
+            DraftReason(
+              reason.tier,
+              reason.matched,
+              pickedAt: reason.pickedAt,
+              loggedAt: loggedAt,
+            ),
+            score: picked.score,
+          ),
+        );
       }
       // The latest logged first; below the one the user picked.
       series.sort((a, b) {
@@ -960,7 +1113,7 @@ class _Matcher {
         found.add(
           DraftCandidate(
             ExistingTaskDestination(t.id),
-            DraftReason(MatchTier.learned, e.seriesKey),
+            DraftReason(MatchTier.learned, e.seriesKey, loggedAt: loggedAt),
             score: -i,
           ),
         );
@@ -1082,7 +1235,7 @@ class _Matcher {
             (o.reason.tier == MatchTier.name ||
                 o.reason.tier == MatchTier.domain) &&
             _scope(o.destination).client != client &&
-            !_hasWord(titleKey, o.reason.matched.toLowerCase()),
+            !_inKey(titleKey, o.reason.matched),
       );
       found.add(
         elsewhere
@@ -1122,6 +1275,12 @@ class _Matcher {
     }
 
     return _Match(
+      named: {
+        for (final c in found)
+          if (c.reason.tier == MatchTier.name ||
+              c.reason.tier == MatchTier.domain)
+            c.reason.matched,
+      },
       _collapse(found),
       forceCheck: forceCheck || (r.event?.maybe ?? false),
     );

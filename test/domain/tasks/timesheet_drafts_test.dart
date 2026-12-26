@@ -1032,4 +1032,36 @@ void main() {
     ].join(';');
     expect(shape(draft(records.reversed.toList())), shape(draft(records)));
   });
+
+  test('a number with letters is in the title it was picked for', () {
+    DraftGround ground(DraftReason reason, [Set<String> named = const {}]) =>
+        DraftGround(
+          spans: const [],
+          subject: draftSubjectOf(appId: 'a', title: 'ABC-12 login bug'),
+          destinationKey: 'x',
+          reason: reason,
+          named: named,
+        );
+    final mine = ground(
+      DraftReason(
+        MatchTier.learned,
+        'abc-12 login bug',
+        pickedAt: DateTime.utc(2027, 3, 16, 9),
+      ),
+    );
+    const byName = DraftReason(MatchTier.name, '#ABC-12');
+    expect(mine.settledOver(ground(byName, {'#ABC-12'})), isTrue);
+    expect(mine.settledOver(ground(byName, {'Globex'})), isFalse);
+    // Logged there since, or before.
+    for (final (h, settled) in [(8, true), (10, false)]) {
+      final logged = DraftReason(
+        MatchTier.learned,
+        's',
+        // An older pick there doesn't hide it.
+        pickedAt: DateTime.utc(2027, 3, 1),
+        loggedAt: DateTime.utc(2027, 3, 16, h),
+      );
+      expect(mine.settledOver(ground(logged)), settled);
+    }
+  });
 }

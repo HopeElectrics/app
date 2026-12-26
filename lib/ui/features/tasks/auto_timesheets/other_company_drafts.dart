@@ -19,6 +19,7 @@ class DraftedElsewhere {
     required this.companyId,
     required this.company,
     required this.spans,
+    this.grounds = const [],
   });
 
   final String companyId;
@@ -26,6 +27,10 @@ class DraftedElsewhere {
 
   /// Sorted, none touching another.
   final List<TimeSpan> spans;
+
+  /// Why each part of [spans] is theirs. Time with none is a glance at
+  /// something else, taken in by the rest.
+  final List<DraftGround> grounds;
 }
 
 /// The most companies that get a line: there is no room for more, and time
@@ -45,6 +50,7 @@ class OtherCompanyDrafts {
     required this.tasksSince,
     required this.loadClients,
     required this.loadProjects,
+    required this.resolveTaskId,
     this.openedHere,
     this.loggedOnOthers,
   });
@@ -64,6 +70,9 @@ class OtherCompanyDrafts {
   loggedOnOthers;
   final Future<List<TimesheetClient>> Function(String companyId) loadClients;
   final Future<List<TimesheetProject>> Function(String companyId) loadProjects;
+
+  /// A choice can name a task by the id it had before it was synced.
+  final Future<String> Function(String taskId) resolveTaskId;
 
   /// Whether a company's records were ever read on this device. Null: all.
   final Future<bool> Function(String companyId)? openedHere;
@@ -165,7 +174,7 @@ class OtherCompanyDrafts {
         tasks: tasks[c.id]!,
         projects: names.projects,
         clients: names.clients,
-        learning: store.of(c.id),
+        learning: await store.of(c.id).resolved(resolveTaskId),
         ownDomains: ownDomains,
         loggedElsewhere: [
           for (final o in all)
@@ -176,7 +185,7 @@ class OtherCompanyDrafts {
         ],
         rounded: roundedUp,
       );
-      final spans = unionSpans([
+      final sure = [
         for (final d in drafted.drafts)
           if (d.confidence == DraftConfidence.sure &&
               (c.mayCreate || d.destination is ExistingTaskDestination) &&
@@ -186,10 +195,17 @@ class OtherCompanyDrafts {
                     clientIds: {clientOf(c.id, d.destination)},
                   ) ==
                   null)
-            ...d.spans,
-      ]);
-      if (spans.isEmpty) continue;
-      out.add(DraftedElsewhere(companyId: c.id, company: c.name, spans: spans));
+            d,
+      ];
+      if (sure.isEmpty) continue;
+      out.add(
+        DraftedElsewhere(
+          companyId: c.id,
+          company: c.name,
+          spans: unionSpans([for (final d in sure) ...d.spans]),
+          grounds: [for (final d in sure) ...d.grounds],
+        ),
+      );
     }
     return out;
   }

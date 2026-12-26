@@ -111,6 +111,7 @@ class _Rig {
           TimesheetClient(id: 'c-$id', name: 'Client of $id'),
         ],
         loadProjects: (_) async => const [],
+        resolveTaskId: tasks.resolveId,
       ),
       othersEvery: const Duration(hours: 1),
       recordEvery: Duration.zero,

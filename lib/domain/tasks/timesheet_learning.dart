@@ -202,6 +202,14 @@ class LearnedChoice {
   bool isExpired(DateTime now) =>
       now.difference(lastUsed) >= kLearnedChoiceExpiry;
 
+  /// Whether [other] is this very choice, one of them read back.
+  bool isSameAs(LearnedChoice other) =>
+      other.appId == appId &&
+      other.titleKey == titleKey &&
+      other.destination.key == destination.key &&
+      other.count == count &&
+      other.lastUsed.millisecondsSinceEpoch == lastUsed.millisecondsSinceEpoch;
+
   Map<String, Object> toJson() => {
     'app': appId,
     'key': titleKey,
@@ -290,6 +298,47 @@ class TimesheetLearning {
     return TimesheetLearning(
       rules: rules,
       learned: [next, ...rest.take(maxLearned - 1)],
+    );
+  }
+
+  /// These less what [taught] was, with [before] in its place, unless the user
+  /// has said something else of it since.
+  TimesheetLearning untaught(LearnedChoice taught, LearnedChoice? before) {
+    final now = choiceFor(taught.appId, taught.titleKey);
+    if (now == null || !now.isSameAs(taught)) return this;
+    return TimesheetLearning(
+      rules: rules,
+      learned: [
+        for (final c in learned)
+          if (identical(c, now)) ?before else c,
+      ],
+    );
+  }
+
+  /// These with a task made offline by its real id, once it has one.
+  Future<TimesheetLearning> resolved(
+    Future<String> Function(String taskId) resolveTaskId,
+  ) async {
+    bool made(TimesheetDestination d) =>
+        d is ExistingTaskDestination && d.taskId.startsWith('tmp_');
+    if (!learned.any((c) => made(c.destination))) return this;
+    return TimesheetLearning(
+      rules: rules,
+      learned: [
+        for (final c in learned)
+          if (c.destination case ExistingTaskDestination(
+            :final taskId,
+          ) when made(c.destination))
+            LearnedChoice(
+              appId: c.appId,
+              titleKey: c.titleKey,
+              destination: ExistingTaskDestination(await resolveTaskId(taskId)),
+              count: c.count,
+              lastUsed: c.lastUsed,
+            )
+          else
+            c,
+      ],
     );
   }
 

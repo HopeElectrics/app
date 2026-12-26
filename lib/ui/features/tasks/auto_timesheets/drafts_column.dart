@@ -1533,7 +1533,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     // The user's own pick, where it is none of the candidates.
     final other =
         r.chosen && !r.candidates.any((c) => _samePlace(r, c.destination, to!));
-    final main = r.draft.evidence.first;
+    final main = _model.taughtBy(r);
     final named = main.eventTitle.isNotEmpty ? main.eventTitle : main.title;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 8),
@@ -1620,7 +1620,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
                     ],
                   ),
                 ),
-              if (r.chosen && named.isNotEmpty)
+              if ((r.chosen || r.alsoFor.isNotEmpty) &&
+                  to != null &&
+                  named.isNotEmpty)
                 CheckboxListTile(
                   key: const Key('drafts_remember'),
                   value: r.remember,
@@ -1632,7 +1634,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   title: Text(
                     context.tr('drafts_next_time', {
                       'name': named,
-                      'place': _candidateName(context, to!),
+                      'place': _candidateName(context, to),
                     }),
                   ),
                 ),
