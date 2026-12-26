@@ -133,6 +133,7 @@ the honest default.
 | Global activity feed screen (day-grouped, filterable) | ❌ | 🟡 | ✅ | | |
 | Global activity feed — timeline of the loaded window (tap or drag a period to filter), date-range (quick ranges or custom), category and record-type filters with counts, repeated events folded, filters as a side rail on wide panes, Load more (250 at a time; up to 2500 where the server pages the feed, else 1000) | — | — | ✅ | | Pages with the feed's `before` cursor where the server has it, else re-asks for a bigger window; past the cap the Activity report takes over (BACKEND.md § F3f) |
 | Dashboard date range filter | ✅ | ✅ | ✅ | ✅ | |
+| Dashboard — arrows beside the date range: one period back or forward, whole months for a month, quarter or year, else the same number of days | ❌ | ❌ | ✅ | | invoiceninja discussion 13244 |
 | Chart Day/Week/Month grouping | ✅ | ✅ | ✅ | ✅ | v2 draws the nearest grouping with 4 to 31 slots (one month by month is a single slot, a year by day 365 points) and the control shows the one in effect |
 | Cash flow chart — a straight line per series (Invoiced · Payments · Expenses, a point per slot, empty slots on the baseline, ending at today), a Net received headline, legend chips toggling each series, a tooltip naming a slot's dates and every value (hover, or tap on touch) | — | — | ✅ | | |
 | Configurable dashboard cards (Dashboard Fields) | ✅ | ✅ | ✅ | ✅ | |
@@ -185,6 +186,7 @@ the honest default.
 | Client — contact unsubscribed/bounce indicator | ✅ | ❌ | ✅ | | |
 | Client — email bounce reactivate | ✅ | ❌ | ✅ | | |
 | Client — custom fields | ✅ | ✅ | ✅ | ✅ | |
+| Custom fields — a web address (`https://…`, `www.…`) opens on a tap, on every record and its contacts | ❌ | ❌ | ✅ | | invoiceninja discussions 13441, 13275 |
 | Client — group assignment | ✅ | ✅ | ✅ | ✅ | |
 | Client — multiple contacts | ✅ | ✅ | ✅ | ✅ | |
 | Client — import contact from device address book (iOS + Android) | ❌ | ✅ | ✅ | | |
@@ -250,6 +252,7 @@ the honest default.
 | Line item — the wide table draws the company's Invoice Design columns (Product Columns; Quote Product Columns on an unsynced quote; Task Columns on the Tasks tab), in their order, with Item / Unit Cost / Quantity, the enabled taxes, Discount and every defined custom field forced in; a hidden column's values are kept and saved; Edit Columns in the table header is a menu: a checkbox per custom field hides it on this device (per company and product / task table), and for an admin the Invoice Design tab | ✅ | ✅ | ✅ | | invoiceninja/app#216: it drew every field, too narrow with many custom fields and taxes. Ported from React's `useProductColumns` / `useTaskColumns`; the phone cards and the line editor still show every field. The custom-field toggles go past React, which can't hide them; a device preference rather than the PDF list, because the server seeds that list for every company (docs/line-item-columns.md) |
 | Billing-doc edit — items-section FAB → tabbed multi-select picker (Products / Tasks / Expenses; tasks client-scoped to uninvoiced, expenses to billable and uninvoiced (`client_status=pending`, never non-billable overhead), the filter in the query so an older unbilled row is not lost behind 250 newer billed ones; exclude already-attached; Select All per tab; projectId carry-over) — Tasks / Expenses on invoice / quote / credit / recurring, products only on a PO | 🟡 | 🟡 | ✅ | ✅ | React and v1 offer logged tasks and expenses on the invoice only |
 | Billing-doc edit — Add Items sorted by item, price or a product custom field (an article number), remembered | ❌ | ❌ | ✅ | | Beta feedback |
+| Billing-doc edit — the product pickers (Add Items, the line item table) also find a product by the name of its tag | ❌ | ❌ | ✅ | | invoiceninja discussion 13369 |
 | Billing-doc edit — create a product from the items picker (`Create "<text>"`, prefilled dialog) | ✅ | — | ✅ | | |
 | Billing-doc edit — scan a product's barcode with the phone's camera in Add Items (the code searched like typed text; the one product whose key or custom field is the code ticked; iOS 16+ and store Android builds) | ❌ | ❌ | ✅ | | invoiceninja#2579, docs/barcode-scanning.md |
 | Billing-doc edit — default items tab (Products / Tasks) as a device preference | ✅ | — | ✅ | | |

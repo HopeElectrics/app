@@ -4,6 +4,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/value/dashboard_comparison.dart';
 import 'package:admin/data/models/value/dashboard_filter.dart';
+import 'package:admin/domain/dashboard_range_step.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/dashed_border.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -149,7 +150,7 @@ class DashboardPeriodBar extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              range,
+              _PeriodSteps(vm: vm, child: range),
               if (showCurrency) _CurrencyButton(vm: vm),
             ],
           ),
@@ -184,7 +185,7 @@ class DashboardPeriodBar extends StatelessWidget {
           runSpacing: InSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            range,
+            _PeriodSteps(vm: vm, child: range),
             if (comparison != null)
               DashboardCompareLabel(dates: _previousWindow(comparison)),
             if (showCurrency) _CurrencyButton(vm: vm),
@@ -197,6 +198,58 @@ class DashboardPeriodBar extends StatelessWidget {
         ),
         IncludeDraftsSwitch(vm: vm),
       ],
+    );
+  }
+}
+
+/// The range button between its two arrows: one period back, one forward
+/// ([steppedDashboardRange]). All Time has no neighbour, so it draws neither;
+/// forward is off while the period reaches today.
+class _PeriodSteps extends StatelessWidget {
+  const _PeriodSteps({required this.vm, required this.child});
+
+  final DashboardViewModel vm;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final previous = _step(forward: false);
+    if (previous == null) return child;
+    final next = _step(forward: true);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _arrow(context, 'previous', Icons.chevron_left, previous),
+        Flexible(child: child),
+        _arrow(context, 'next', Icons.chevron_right, next),
+      ],
+    );
+  }
+
+  DashboardDateRange? _step({required bool forward}) => steppedDashboardRange(
+    vm.filter.range,
+    forward: forward,
+    today: vm.today,
+    firstMonthOfYear: vm.filter.firstMonthOfYear,
+  );
+
+  Widget _arrow(
+    BuildContext context,
+    String labelKey,
+    IconData icon,
+    DashboardDateRange? range,
+  ) {
+    final size = Env.isTouchPrimary ? InSizes.touchTarget : 32.0;
+    return IconButton(
+      tooltip: context.tr(labelKey),
+      icon: Icon(icon, size: 20),
+      visualDensity: VisualDensity.standard,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        minimumSize: Size.square(size),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: range == null ? null : () => vm.setDateRange(range),
     );
   }
 }

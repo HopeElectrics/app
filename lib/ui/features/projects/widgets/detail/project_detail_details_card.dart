@@ -8,6 +8,7 @@ import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/domain/tasks/task_rate.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
+import 'package:admin/ui/core/detail/custom_field_info_row.dart';
 import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/utils/task_status_colors.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
@@ -179,7 +180,7 @@ class ProjectDetailDetailsCard extends StatelessWidget {
       no: context.tr('no'),
     );
     return [
-      for (final r in rows) DetailInfoRow(label: r.label, value: r.value),
+      for (final r in rows) CustomFieldInfoRow(label: r.label, value: r.value),
     ];
   }
 

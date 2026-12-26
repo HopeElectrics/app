@@ -20,6 +20,7 @@ void main() {
     String key, {
     String notes = '',
     String custom1 = '',
+    String payload = '{}',
   }) => db.productDao.upsertAll([
     ProductsCompanion.insert(
       id: id,
@@ -30,7 +31,7 @@ void main() {
       cost: '0',
       quantity: '1',
       updatedAt: 1,
-      payload: '{}',
+      payload: payload,
       customValue1: Value(custom1),
     ),
   ]);
@@ -103,4 +104,65 @@ void main() {
       expect(await search('   ', rankSearch: true), hasLength(4));
     },
   );
+
+  // invoiceninja/invoiceninja discussion 13369.
+  group('tags', () {
+    Future<void> tag(
+      String id,
+      String name, {
+      String companyId = co,
+      bool deleted = false,
+    }) => db.tagDao.upsert(
+      TagsCompanion.insert(
+        id: id,
+        companyId: companyId,
+        name: Value(name),
+        entityType: const Value('product'),
+        updatedAt: 1,
+        payload: '{}',
+        isDeleted: Value(deleted),
+      ),
+    );
+
+    setUp(() async {
+      await tag('t1', 'Café supplies');
+      await tag('t2', 'Seasonal', deleted: true);
+      await tag('t3', 'Elsewhere', companyId: 'other');
+      await product(
+        'cup',
+        'CUP-12',
+        payload: '{"tags":[{"id":"t1","name":"Old name","color":""}]}',
+      );
+      await product('lid', 'LID-12', payload: '{"tags":["t1","t2","t3"]}');
+      await product('broken', 'BRK-1', payload: 'not json');
+    });
+
+    test('the pickers find a product by the name of its tag', () async {
+      expect(await search('cafe', rankSearch: true), ['cup', 'lid']);
+      expect(await search('supplies cup', rankSearch: true), ['cup']);
+    });
+
+    test(
+      'the tag is named as it is now, not as the product last saw it',
+      () async {
+        expect(await search('old name', rankSearch: true), isEmpty);
+      },
+    );
+
+    test('a deleted tag and another company\'s find nothing', () async {
+      expect(await search('seasonal', rankSearch: true), isEmpty);
+      expect(await search('elsewhere', rankSearch: true), isEmpty);
+    });
+
+    test('a list does not: it has its own Tags filter', () async {
+      expect(await search('cafe'), isEmpty);
+    });
+
+    test('the ids asked for are the server\'s', () async {
+      await tag('tmp_1', 'Cafe new');
+      expect(await db.productDao.tagIdsNamed(companyId: co, search: 'cafe x'), {
+        't1',
+      });
+    });
+  });
 }

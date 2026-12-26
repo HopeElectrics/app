@@ -9,6 +9,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/base_entity_dao.dart';
 import 'package:admin/data/db/dao/entity_query_helpers.dart';
 import 'package:admin/data/db/tables/products_table.dart';
+import 'package:admin/utils/search_fold.dart';
 
 part 'product_dao.g.dart';
 
@@ -154,11 +155,61 @@ class ProductDao extends BaseEntityDao<$ProductsTable, ProductRow>
         qty.isSmallerOrEqual(effective);
   }
 
+  /// Whether a product carries a tag whose name holds [word]
+  /// (invoiceninja/invoiceninja discussion 13369). The payload's `tags` are the
+  /// server's `{id, name, color}` objects, or bare ids on a row edited here, so
+  /// the name is read from the tags table.
+  ///
+  /// The first half names no product, so SQLite answers it once: a word no tag
+  /// holds, nearly every word typed, opens no payload.
+  Expression<bool> _hasTagNamed(String word, {required String companyId}) {
+    final tags = attachedDatabase.tags;
+    JoinedSelectStatement<HasResultSet, dynamic> named() => selectOnly(tags)
+      ..addColumns([tags.id])
+      ..where(
+        tags.companyId.equals(companyId) &
+            tags.isDeleted.equals(false) &
+            searchLike(tags.name, word),
+      );
+    final carried = named()
+      ..where(
+        const CustomExpression<bool>(
+          'tags.id IN (SELECT CASE tag.type '
+          "WHEN 'object' THEN json_extract(tag.value, '\$.id') "
+          'ELSE tag.value END FROM json_each(CASE '
+          'WHEN json_valid(products.payload) THEN products.payload '
+          "ELSE '{}' END, '\$.tags') AS tag)",
+        ),
+      );
+    return existsQuery(named()) & existsQuery(carried);
+  }
+
+  /// The server ids of the tags whose name holds any word of [search]: what
+  /// a picker asks the server for (`ProductRepository.ensureTaggedLoaded`).
+  Future<Set<String>> tagIdsNamed({
+    required String companyId,
+    required String search,
+  }) async {
+    final words = searchWords(search);
+    if (words.isEmpty) return const {};
+    final tags = attachedDatabase.tags;
+    final q = selectOnly(tags)
+      ..addColumns([tags.id])
+      ..where(
+        tags.companyId.equals(companyId) &
+            tags.isDeleted.equals(false) &
+            tags.id.like('tmp\\_%', escapeChar: r'\').not() &
+            words.map((w) => searchLike(tags.name, w)).reduce((a, b) => a | b),
+      );
+    return {for (final row in await q.get()) row.read(tags.id)!};
+  }
+
   /// Watch a windowed slice of products. Filters: state (active/archived/
   /// deleted), free-text search across product_key + notes.
   ///
   /// [rankSearch] (the line-item pickers only — a list keeps the user's sort)
-  /// leads the order with the rows whose product key alone holds every word
+  /// also matches the names of a product's tags, and leads the order with the
+  /// rows whose product key alone holds every word
   /// of [search]: Tab / Enter takes the first row, so `s22` should land on
   /// the product keyed `S22` before one that only mentions it in its notes.
   Stream<List<ProductRow>> watchPage({
@@ -220,7 +271,11 @@ class ProductDao extends BaseEntityDao<$ProductsTable, ProductRow>
               searchLike(p.customValue1, word) |
               searchLike(p.customValue2, word) |
               searchLike(p.customValue3, word) |
-              searchLike(p.customValue4, word),
+              searchLike(p.customValue4, word) |
+              // Only the pickers: a list has its own Tags filter.
+              (rankSearch
+                  ? _hasTagNamed(word, companyId: companyId)
+                  : const Constant(false)),
         ),
       );
     }

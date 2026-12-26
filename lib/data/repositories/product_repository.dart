@@ -223,6 +223,27 @@ class ProductRepository extends BaseEntityRepository<Product, ProductApi>
     ),
   );
 
+  /// Page 1 of the products carrying a tag whose name holds a word of
+  /// [search], landed in Drift for the line-item pickers, whose search matches
+  /// those names (`ProductDao.watchPage`, `rankSearch`). The server's own
+  /// `filter=` reads no tag, so they are asked for by id. Makes no request
+  /// when no tag matches; best effort, like the pickers' search fetch.
+  Future<void> ensureTaggedLoaded({
+    required String companyId,
+    required String search,
+  }) async {
+    final ids = await db.productDao.tagIdsNamed(
+      companyId: companyId,
+      search: search,
+    );
+    if (ids.isEmpty) return;
+    await ensurePageLoaded(
+      companyId: companyId,
+      page: 1,
+      extraFilters: {'tag_ids': ids},
+    );
+  }
+
   /// Pull-to-refresh / foreground-resume entry point.
   ///
   /// **[full] resets the cursor; it does NOT shorten the walk.** Page 1 of a

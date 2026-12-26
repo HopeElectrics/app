@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/detail/custom_field_info_row.dart';
 import 'package:admin/ui/core/detail/entity_record_column.dart';
 import 'package:admin/ui/core/detail/entity_record_page.dart';
 import 'package:admin/ui/core/detail/profile_card_width.dart';
@@ -176,7 +177,7 @@ class PartyContactRow extends StatelessWidget {
 
   /// Extra read-only lines, already "Label: value" — last portal login,
   /// contact custom fields.
-  final List<String> details;
+  final List<({String label, String value})> details;
 
   /// Passed to `PhoneNumberValue` — who the confirm prompt names, whose
   /// timezone the out-of-hours check uses, and where a finished call is logged.
@@ -290,7 +291,13 @@ class PartyContactRow extends StatelessWidget {
                 ],
                 for (final line in details) ...[
                   const SizedBox(height: 2),
-                  Text(line, style: subStyle),
+                  webAddressLink(
+                        context,
+                        line.value,
+                        text: '${line.label}: ${line.value}',
+                        style: subStyle,
+                      ) ??
+                      Text('${line.label}: ${line.value}', style: subStyle),
                 ],
               ],
             ),

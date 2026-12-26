@@ -133,6 +133,12 @@ Pinned by `billing_search_server_fields_test.dart`.
 
 `ClientFilters::filter` splits the search on spaces and requires every word to match some field. Locally the whole text was one pattern, so `Hans Müller` found only a client whose name held that exact phrase, and `Müller Hans` found nothing. `ClientDao.watchPage` now ANDs one group per word. Every other DAO does too now, through `everyWordMatches` — see the next section.
 
+## The product pickers also match a tag's name
+
+Add Items and the line item table find a product by the name of its tag (invoiceninja discussion 13369): `ProductDao.watchPage` with `rankSearch`. The Products list does not, because it has a Tags filter of its own. The name is read from the `tags` table, not the payload, which keeps the name the product last synced with. The clause first asks whether any tag matches the word at all; that half names no product, so SQLite answers it once, and a word no tag holds (nearly every word typed) opens no payload.
+
+The server's `filter=` reads no tag, so `ProductRepository.ensureTaggedLoaded` asks for the matching tags' products by `tag_ids`, page 1, and makes no request when no tag matches.
+
 ## Every list search matches each word on its own
 
 **What shipped.** A user moving from the old desktop app reported that `s22 120hz` did not find "Samsung Galaxy S22 5G OLED 120Hz Screen (TCGJ)": the old app split the search into words, and this one matched the whole text as one phrase, so the words had to sit side by side in one field.

@@ -307,7 +307,7 @@ class VendorContactRow extends StatelessWidget {
   /// Read-only extras: the last portal login, and any contact custom fields
   /// the company has labelled. `Services` is touched only when there is one of
   /// these to format, so the row still builds under a stub in tests.
-  List<String> _details(BuildContext context) {
+  List<({String label, String value})> _details(BuildContext context) {
     final lastLogin = contact.lastLogin;
     final values = _customValuesOf(contact);
     final hasCustom = company != null && values.any((v) => v.isNotEmpty);
@@ -319,18 +319,21 @@ class VendorContactRow extends StatelessWidget {
     return [
       // The local calendar day, as the header does for created/updated.
       if (lastLogin != null && formatter != null)
-        '${context.tr('last_login')}: '
-            '${formatter.date(lastLogin.toLocal().toIso8601String().split('T').first)}',
+        (
+          label: context.tr('last_login'),
+          value: formatter.date(
+            lastLogin.toLocal().toIso8601String().split('T').first,
+          ),
+        ),
       if (hasCustom)
-        for (final r in customFieldDetailRows(
+        ...customFieldDetailRows(
           company: company,
           prefix: 'vendor_contact',
           values: values,
           formatter: formatter,
           yes: context.tr('yes'),
           no: context.tr('no'),
-        ))
-          '${r.label}: ${r.value}',
+        ),
     ];
   }
 }

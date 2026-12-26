@@ -88,9 +88,11 @@ extension DashboardFilterComparison on DashboardFilter {
   ///
   /// A calendar preset steps back one calendar unit — the month before, the
   /// quarter before, the fiscal year before — because "the same number of days
-  /// earlier" is not that: 30 days before September starts on August 2nd. A
-  /// rolling window or a custom range has no calendar unit, so it steps back
-  /// by its own length.
+  /// earlier" is not that: 30 days before September starts on August 2nd. So
+  /// does a custom range of whole months, which is what the dashboard's arrows
+  /// reach past the presets: 2024 is compared with 2023, not with the 366 days
+  /// before it. A rolling window or any other custom range has no calendar
+  /// unit, so it steps back by its own length.
   (Date, Date) _precedingPeriod(DashboardDateRange r, Date start, Date end) {
     final before = start.addDays(-1);
     if (r is DashboardPresetRange) {
@@ -115,6 +117,12 @@ extension DashboardFilterComparison on DashboardFilter {
         case DashboardDatePreset.last365:
         case DashboardDatePreset.allTime:
           break;
+      }
+    }
+    if (r is DashboardCustomRange) {
+      if (wholeCalendarMonths(start, end) case final months?) {
+        final first = DateTime(start.year, start.month - months);
+        return (Date(first.year, first.month, first.day), before);
       }
     }
     final length = end.differenceInDays(start) + 1;

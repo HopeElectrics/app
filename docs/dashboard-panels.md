@@ -284,6 +284,12 @@ The layout (`KpiRow`) has two units, Outstanding and the group. **They share a r
 
 **What the footer calls past due is the band's definition, and agrees with it** (`outstandingPastDue`, `kpi_row.dart`): (1) the band's proven sum when it is in the figure's currency — the band prints the same number; (2) nothing when the band has loaded and is exactly empty; (3) else the aging's late buckets, when the band cannot prove a sum (more than a page, or mixed currencies); (4) else the band's count, "4 past due". The design's "past 30 days" was dropped: past due means past its due date, as everywhere else in the app. The one case (3) can differ from the band's rule is a late *deposit* on an invoice whose own due date is ahead — the server buckets it as current — which is why (1) wins whenever it exists.
 
+## The range's arrows move by whole periods
+
+The arrows beside the date range (invoiceninja discussion 13244) go one period back or forward: `steppedDashboardRange` (`lib/domain/dashboard_range_step.dart`). A range of whole calendar months moves by that many months, so a month follows a month and a fiscal year a fiscal year whatever their lengths; any other range moves by its own number of days. "Last 30 days" is always thirty days, even on the day it happens to cover a whole month.
+
+A step that lands on a preset becomes that preset, so This Year steps back to Last Year and keeps rolling with the calendar; further back it is fixed dates, whose trend is compared with the same number of whole months before (`DashboardFilterComparison`; 2024 with 2023, not with 366 days). Forward stops at the period holding today. All Time has no neighbour, so it draws no arrows. `test/domain/dashboard_range_step_test.dart` pins it.
+
 ## The figures are refetched when a change leaves the outbox
 
 **The dashboard's numbers are server-computed and cached in `dashboard_cache`, so nothing in Drift moves when the user enters a payment from the band — the view model refetches on the falling edge of the outbox's active count.** `OutboxDao.watchActiveCount` counts `pending` + `in_flight`; `DashboardViewModel._onOutboxActive` schedules the same trailing, quiet refetch the realtime push uses (`_scheduleQuietRefetch`, `kAppliedChangeDelay` 1.5 s) whenever the count *drops*, and restarts it on a further drop so a burst is one fetch.

@@ -12,6 +12,7 @@ import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
+import 'package:admin/ui/core/detail/custom_field_info_row.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
@@ -505,10 +506,12 @@ class _SummaryRow extends StatelessWidget {
 
   /// Variant for a label that is already resolved text (not a localization
   /// key) — used for configured custom-field labels.
-  const _SummaryRow.literal({required String label, required this.value})
-    : labelKey = '',
-      _literalLabel = label,
-      valueWidget = null;
+  const _SummaryRow.literal({
+    required String label,
+    required this.value,
+    this.valueWidget,
+  }) : labelKey = '',
+       _literalLabel = label;
 
   final String labelKey;
   final String? _literalLabel;
@@ -589,7 +592,15 @@ class _UserCustomFieldsSection extends StatelessWidget {
           title: context.tr('custom_fields'),
           children: [
             for (final r in rows)
-              _SummaryRow.literal(label: r.label, value: r.value),
+              _SummaryRow.literal(
+                label: r.label,
+                value: r.value,
+                valueWidget: webAddressLink(
+                  context,
+                  r.value,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
           ],
         );
       },

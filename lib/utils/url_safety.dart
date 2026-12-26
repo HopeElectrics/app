@@ -50,3 +50,19 @@ String? openableWebsiteUrl(String raw) {
   final url = trimmed.contains('://') ? trimmed : 'https://$trimmed';
   return isSafeWebUrl(url) ? url : null;
 }
+
+/// The web address [value] is, or null when it is anything else — for a
+/// custom field, which holds whatever the company keeps in it. Only a value
+/// that says it is an address counts: one with `http(s)://`, or starting
+/// `www.`. A bare `acme.com` reads the same as a file name or a version, so it
+/// stays text here, unlike in a website field ([openableWebsiteUrl]).
+String? webAddressOf(String value) {
+  final trimmed = value.trim();
+  if (trimmed.contains(RegExp(r'\s'))) return null;
+  final isAddress = RegExp(
+    r'^(https?://|www\.[^./])',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+  if (!isAddress) return null;
+  return openableWebsiteUrl(trimmed);
+}

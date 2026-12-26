@@ -172,4 +172,27 @@ void main() {
       }
     }
   });
+
+  // What the dashboard's arrows reach past the presets.
+  test('a custom range of whole months is compared with as many before it', () {
+    (Date, Date) before(Date start, Date end) {
+      final c = DashboardFilter(
+        range: DashboardCustomRange(start: start, end: end),
+      ).comparison(today: const Date(2026, 12, 26))!;
+      return (c.previousStart, c.previousEnd);
+    }
+
+    expect(before(const Date(2024, 1, 1), const Date(2024, 12, 31)), (
+      const Date(2023, 1, 1),
+      const Date(2023, 12, 31),
+    ));
+    expect(before(const Date(2026, 3, 1), const Date(2026, 3, 31)), (
+      const Date(2026, 2, 1),
+      const Date(2026, 2, 28),
+    ));
+    expect(before(const Date(2025, 1, 1), const Date(2025, 3, 31)), (
+      const Date(2024, 10, 1),
+      const Date(2024, 12, 31),
+    ));
+  });
 }

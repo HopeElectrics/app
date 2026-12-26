@@ -19,6 +19,7 @@ import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/repositories/product_repository.dart';
 import 'package:admin/data/repositories/search_fetch.dart';
 import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
@@ -744,6 +745,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     }
 
     unawaited(fetch().catchError((_) {}));
+    if (_productSearch.isNotEmpty) {
+      unawaited(_fetchTagged(products, _productSearch).catchError((_) {}));
+    }
     _productSub = services.products
         .watchPage(
           companyId: widget.companyId,
@@ -765,6 +769,10 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           });
         });
   }
+
+  // `async`, so a fake with no such method fails the future, not the caller.
+  Future<void> _fetchTagged(ProductRepository products, String search) async =>
+      products.ensureTaggedLoaded(companyId: widget.companyId, search: search);
 
   void _onFilterChanged() {
     final next = _filterCtl.text;

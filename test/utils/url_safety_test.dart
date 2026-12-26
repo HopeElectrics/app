@@ -111,4 +111,34 @@ void main() {
       expect(openableWebsiteUrl('https://user:pw@acme.com'), isNull);
     });
   });
+
+  // A custom field holds anything, so only a value that says it is an address
+  // is one (invoiceninja/invoiceninja discussions 13441, 13275).
+  group('webAddressOf', () {
+    test('an address with its scheme, or starting www.', () {
+      expect(
+        webAddressOf(' https://docs.example.com/documents/12?tab=1 '),
+        'https://docs.example.com/documents/12?tab=1',
+      );
+      expect(webAddressOf('http://nas:8000/12'), 'http://nas:8000/12');
+      expect(webAddressOf('www.example.com/a'), 'https://www.example.com/a');
+    });
+    test('anything else stays text', () {
+      for (final v in [
+        '',
+        'acme.com',
+        'v1.2.3',
+        'receipt.pdf',
+        'see https://example.com',
+        'https://example.com and more',
+        'https://',
+        'www.',
+        'ftp://example.com',
+        'javascript:alert(1)',
+        'https://user:pw@example.com',
+      ]) {
+        expect(webAddressOf(v), isNull, reason: v);
+      }
+    });
+  });
 }

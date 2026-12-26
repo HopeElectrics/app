@@ -85,3 +85,11 @@ List<Date> monthGridDays(Date month, int firstDayOfWeek) {
   final start = startOfMonthGrid(month, firstDayOfWeek);
   return [for (var i = 0; i < 42; i++) start.addDays(i)];
 }
+
+/// How many whole calendar months [start]..[end] is (a quarter is 3, a fiscal
+/// year 12), or null when it is not made of whole months.
+int? wholeCalendarMonths(Date start, Date end) {
+  if (start.day != 1 || end.addDays(1).day != 1) return null;
+  final months = (end.year - start.year) * 12 + end.month - start.month + 1;
+  return months < 1 ? null : months;
+}

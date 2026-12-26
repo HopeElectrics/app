@@ -20,6 +20,7 @@ import 'package:admin/data/models/domain/company_custom_fields.dart';
 import 'package:admin/data/models/domain/custom_field_types.dart';
 import 'package:admin/data/models/domain/product.dart';
 import 'package:admin/data/models/domain/tax_rate.dart';
+import 'package:admin/data/repositories/product_repository.dart';
 import 'package:admin/data/repositories/search_fetch.dart';
 import 'package:admin/data/static/pdf_catalogs.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
@@ -3971,12 +3972,19 @@ class _ProductCellState extends State<_ProductCell> {
       await page1(null);
       return;
     }
+    // Beside the text search, and never its failure: a product found by its tag
+    // is extra.
+    final tagged = _fetchTagged(products, query).catchError((_) {});
     await ensureSearchLoaded(
       query,
       serverSplits: products.serverSplitsSearchWords,
       fetchPage1: page1,
     );
+    await tagged;
   }
+
+  Future<void> _fetchTagged(ProductRepository products, String search) async =>
+      products.ensureTaggedLoaded(companyId: widget.companyId, search: search);
 
   /// Best-effort server refresh fired from the instant path so a large
   /// catalog's extra matches land in Drift for the next keystroke. Debounced

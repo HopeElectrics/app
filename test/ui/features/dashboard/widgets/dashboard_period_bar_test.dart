@@ -449,4 +449,57 @@ void main() {
       });
     }
   });
+
+  // invoiceninja/invoiceninja discussion 13244.
+  group('the arrows', () {
+    IconButton arrow(WidgetTester tester, IconData icon) =>
+        tester.widget<IconButton>(find.widgetWithIcon(IconButton, icon));
+
+    testWidgets('step a period back, and forward again', (tester) async {
+      await vm.setDateRange(
+        const DashboardPresetRange(DashboardDatePreset.thisYear),
+      );
+      await pumpBar(tester);
+      expect(arrow(tester, Icons.chevron_right).onPressed, isNull);
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(onButton('Last Year'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pump(const Duration(milliseconds: 10));
+      final year = vm.today.year - 2;
+      final (start, end) = vm.filter.resolveDates(today: vm.today);
+      expect((start, end), (Date(year, 1, 1), Date(year, 12, 31)));
+
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(onButton('Last Year'), findsOneWidget);
+    });
+
+    testWidgets('are not drawn for All Time', (tester) async {
+      await vm.setDateRange(
+        const DashboardPresetRange(DashboardDatePreset.allTime),
+      );
+      await pumpBar(tester);
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+    });
+
+    testWidgets('fit a narrow phone, each a full touch target', (tester) async {
+      await vm.setDateRange(
+        DashboardCustomRange(
+          start: const Date(2024, 9, 1),
+          end: const Date(2024, 9, 30),
+        ),
+      );
+      await pumpBar(tester, width: 320, compact: true);
+      expect(tester.takeException(), isNull);
+      for (final icon in [Icons.chevron_left, Icons.chevron_right]) {
+        final size = tester.getSize(find.widgetWithIcon(IconButton, icon));
+        expect(size.width, greaterThanOrEqualTo(44));
+        expect(size.height, greaterThanOrEqualTo(44));
+      }
+    });
+  });
 }
