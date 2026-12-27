@@ -1124,7 +1124,8 @@ const kBranchOrder = <BranchSpec>[
   //     `/documents`; no create screen (`/new` redirects to the list).
   FixedBranch(FixedBranchKind.docuninja), // 23 — DocuNinja e-signatures at
   //     `/docuninja` (hosted only; docs/docuninja.md).
-  // Future enabled entities append here (24, 25, …) so existing branch
+  FixedBranch(FixedBranchKind.planner), // 24
+  // Future enabled entities append here (25, 26, …) so existing branch
   // indices keep their meaning.
 ];
 

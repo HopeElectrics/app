@@ -227,6 +227,7 @@ enum FixedBranchKind {
   reports,
   activity,
   docuninja,
+  planner,
 }
 
 /// In-memory map populated at app start (DI). The map drives the entire

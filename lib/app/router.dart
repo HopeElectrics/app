@@ -43,6 +43,7 @@ import 'package:admin/ui/features/shell/scaffold_with_nav.dart';
 import 'package:admin/ui/features/shell/widgets/in_sidebar.dart'
     show kInSidebarWidth, kInSidebarCollapsedWidth;
 import 'package:admin/ui/features/sync/views/outbox_screen.dart';
+import 'package:admin/ui/features/planner/planner_screen.dart';
 import 'package:admin/ui/features/tasks/views/calendar_connection_complete_screen.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -1016,6 +1017,15 @@ StatefulShellBranch _buildBranch(BranchSpec spec, EntityRegistry registry) {
 
 StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
   switch (kind) {
+    case FixedBranchKind.planner:
+      return StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/planner',
+            builder: (context, state) => const PlannerScreen(),
+          ),
+        ],
+      );
     case FixedBranchKind.dashboard:
       return StatefulShellBranch(
         routes: [

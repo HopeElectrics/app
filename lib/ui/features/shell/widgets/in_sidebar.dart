@@ -1164,6 +1164,24 @@ class _InSidebarState extends State<InSidebar> {
       final entry = byId[pref.id];
       if (entry != null) out.add(entry);
     }
+    final tasksIndex = out.indexWhere((entry) => entry.type == EntityType.task);
+    final dashboardIndex = out.indexWhere(
+      (entry) => entry.id == kSidebarMenuDashboardId,
+    );
+    out.insert(tasksIndex >= 0 ? tasksIndex + 1 : dashboardIndex + 1, (
+      id: 'planner',
+      type: null,
+      build: ({required bool tile}) => _fixedNav(
+        context,
+        services,
+        compact: compact,
+        touch: touch,
+        tile: tile,
+        labelKey: 'Planner',
+        icon: Icons.calendar_month_outlined,
+        kind: FixedBranchKind.planner,
+      ),
+    ));
     _noteRenderedEntities({
       for (final entry in out)
         if (entry.type != null) entry.type!,

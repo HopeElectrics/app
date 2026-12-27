@@ -1,0 +1,88 @@
+import 'package:admin/data/services/api_client.dart';
+import 'package:uuid/uuid.dart';
+
+enum PlannerView { daily, weekly, monthly }
+
+enum ConfirmationStatus {
+  notSent('not_sent', 'Not sent'),
+  awaiting('awaiting', 'Awaiting confirmation'),
+  confirmed('confirmed', 'Confirmed'),
+  declined('declined', 'Declined');
+
+  const ConfirmationStatus(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+class PlannerAppointment {
+  PlannerAppointment(Map<String, dynamic> data)
+    : id = data['id'] as String,
+      clientId = data['client_id'] as String?,
+      clientName = data['client_name'] as String,
+      assignedUserId = data['assigned_user_id'] as String?,
+      projectId = data['project_id'] as String?,
+      quoteId = data['quote_id'] as String?,
+      taskId = data['task_id'] as String?,
+      description = data['description'] as String,
+      address = data['address'] as String?,
+      start = DateTime.parse(data['starts_at'] as String),
+      end = DateTime.parse(data['ends_at'] as String),
+      confirmation = ConfirmationStatus.values.firstWhere(
+        (status) => status.code == data['confirmation_status'],
+      ),
+      completed = data['completed'] as bool,
+      canEdit = data['can_edit'] as bool;
+
+  final String id;
+  final String? clientId, assignedUserId, projectId, quoteId, taskId, address;
+  final String clientName, description;
+  final DateTime start, end;
+  final ConfirmationStatus confirmation;
+  final bool completed, canEdit;
+}
+
+typedef PlannerChoice = ({String id, String label});
+
+List<PlannerChoice> plannerChoices(dynamic value) => (value as List<dynamic>)
+    .map((item) => (id: item['id'] as String, label: item['label'] as String))
+    .toList();
+
+class PlannerApi {
+  const PlannerApi(this.client);
+
+  static const _path = '/api/v1/planner/appointments';
+  final ApiClient client;
+
+  Future<Map<String, dynamic>> options({String? clientId}) async {
+    final result = await client.getOneWithQuery(
+      '$_path/options',
+      query: {if (clientId != null) 'client_id': clientId},
+    );
+    return result['data'] as Map<String, dynamic>;
+  }
+
+  Future<List<PlannerAppointment>> appointments(DateTime from, DateTime to) async {
+    final result = await client.getOneWithQuery(
+      _path,
+      query: {
+        'from': from.toUtc().toIso8601String(),
+        'to': to.toUtc().toIso8601String(),
+      },
+    );
+    return (result['data'] as List<dynamic>)
+        .map((row) => PlannerAppointment(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> save(String id, Map<String, dynamic> body, {required bool create}) async {
+    if (create) {
+      await client.postJson(_path, body: {'id': id, ...body});
+    } else {
+      await client.mutate(method: 'PUT', path: '$_path/$id', idempotencyKey: const Uuid().v4(), body: body);
+    }
+  }
+
+  Future<void> delete(String id) async {
+    await client.mutate(method: 'DELETE', path: '$_path/$id', idempotencyKey: const Uuid().v4());
+  }
+}
