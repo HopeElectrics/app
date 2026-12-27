@@ -19,6 +19,62 @@ tz.TZDateTime zonedMidnight(tz.Location zone, DateTime date) =>
 
 const _quarterHour = Duration(minutes: 15);
 
+// Keep real instants in UTC and use local civil dates only for calendar cells.
+DateTime _utcInstant(DateTime value) => DateTime.fromMicrosecondsSinceEpoch(
+  value.microsecondsSinceEpoch,
+  isUtc: true,
+);
+
+class _GridAxis {
+  _GridAxis(this.zone, this.start, this.end, {required this.daily})
+    : first = _utcInstant(zonedMidnight(zone, start)),
+      cutoff = _utcInstant(zonedMidnight(zone, end));
+
+  final tz.Location zone;
+  final DateTime start, end, first, cutoff;
+  final bool daily;
+
+  double get length => daily
+      ? cutoff.difference(first).inMicroseconds / Duration.microsecondsPerHour
+      : end.difference(start).inDays.toDouble();
+
+  double _position(DateTime instant, {bool end = false}) {
+    if (daily)
+      return instant.difference(first).inMicroseconds /
+          Duration.microsecondsPerHour;
+    // The end boundary is exclusive. A job ending at midnight does not
+    // occupy the following calendar cell.
+    final included = end
+        ? instant.subtract(const Duration(microseconds: 1))
+        : instant;
+    final date = civilDate(tz.TZDateTime.from(included, zone));
+    return date.difference(start).inDays.toDouble() + (end ? 1 : 0);
+  }
+
+  ({double left, double right})? span(PlannerInterval interval) {
+    final from = _utcInstant(interval.start);
+    final to = _utcInstant(interval.end);
+    final clippedStart = from.isBefore(first) ? first : from;
+    final clippedEnd = to.isAfter(cutoff) ? cutoff : to;
+    if (!clippedStart.isBefore(clippedEnd)) return null;
+    return (
+      left: _position(clippedStart).clamp(0, length).toDouble(),
+      right: _position(clippedEnd, end: true).clamp(0, length).toDouble(),
+    );
+  }
+
+  DateTime slot(double position) {
+    if (!daily)
+      return addDays(
+        start,
+        position.floor().clamp(0, length.toInt() - 1).toInt(),
+      );
+    final offset = Duration(minutes: (position * 4).round() * 15);
+    final instant = first.add(offset);
+    return instant.isAfter(cutoff) ? cutoff : instant;
+  }
+}
+
 enum PlannerDrag { move, start, end }
 
 /// Calendar gestures move whole civil days. Only daily gestures change the
@@ -31,14 +87,15 @@ PlannerInterval dragPlannerInterval({
   required tz.Location zone,
   required bool daily,
 }) {
-  final duration = original.end.difference(original.start);
+  final duration = _utcInstant(original.end)
+      .difference(_utcInstant(original.start));
   DateTime shifted(DateTime instant) {
     final local = tz.TZDateTime.from(instant, zone);
     if (daily) {
-      final proposed = local.add(target.difference(anchor));
-      final midnight = zonedMidnight(
-        zone,
-        civilDate(tz.TZDateTime.from(proposed, zone)),
+      final proposed = _utcInstant(local)
+          .add(_utcInstant(target).difference(_utcInstant(anchor)));
+      final midnight = _utcInstant(
+        zonedMidnight(zone, civilDate(tz.TZDateTime.from(proposed, zone))),
       );
       final quarter =
           (proposed.difference(midnight).inMilliseconds /
@@ -47,7 +104,7 @@ PlannerInterval dragPlannerInterval({
       return midnight.add(Duration(minutes: quarter * 15));
     }
     final days = civilDate(target).difference(civilDate(anchor)).inDays;
-    return tz.TZDateTime(
+    final shifted = tz.TZDateTime(
       zone,
       local.year,
       local.month,
@@ -58,6 +115,10 @@ PlannerInterval dragPlannerInterval({
       local.millisecond,
       local.microsecond,
     );
+    // A daylight-saving gap must not silently change a calendar resize's time.
+    return shifted.hour == local.hour && shifted.minute == local.minute
+        ? shifted
+        : instant;
   }
 
   if (target.isAtSameMomentAs(anchor)) return original;
@@ -68,14 +129,18 @@ PlannerInterval dragPlannerInterval({
     case PlannerDrag.start:
       final start = shifted(original.start);
       return (
-        start: start.isBefore(original.end) ? start : original.start,
+        start: _utcInstant(start).isBefore(_utcInstant(original.end))
+            ? start
+            : original.start,
         end: original.end,
       );
     case PlannerDrag.end:
       final end = shifted(original.end);
       return (
         start: original.start,
-        end: end.isAfter(original.start) ? end : original.end,
+        end: _utcInstant(end).isAfter(_utcInstant(original.start))
+            ? end
+            : original.end,
       );
   }
 }
@@ -117,7 +182,25 @@ class PlannerTimeline extends StatefulWidget {
 class _PlannerTimelineState extends State<PlannerTimeline> {
   static const _hourWidth = 66.0;
   late final _horizontal = ScrollController(
-    initialScrollOffset: widget.view == PlannerView.daily ? 7 * _hourWidth : 0,
+    initialScrollOffset: _initialOffset(),
+  );
+
+  double _initialOffset() {
+    if (!_daily) return 0;
+    final axis = _axis(widget.start);
+    var hour = 7.0;
+    for (final item in widget.appointments) {
+      final span = axis.span((start: item.start, end: item.end));
+      if (span != null) hour = math.min(hour, span.left.floorToDouble());
+    }
+    return hour * _hourWidth;
+  }
+
+  _GridAxis _axis(DateTime start) => _GridAxis(
+    widget.zone,
+    start,
+    _daily ? widget.end : addDays(start, 7),
+    daily: _daily,
   );
 
   final _grids = <DateTime, GlobalKey>{};
@@ -143,19 +226,9 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
       );
       if (gap >= distance) continue;
       distance = gap;
+      final axis = _axis(entry.key);
       final fraction = (local.dx / box.size.width).clamp(0.0, 1.0);
-      final first = zonedMidnight(widget.zone, entry.key);
-      if (_daily) {
-        final count =
-            zonedMidnight(
-              widget.zone,
-              widget.end,
-            ).difference(first).inMinutes ~/
-            15;
-        closest = first.add(Duration(minutes: (fraction * count).round() * 15));
-      } else {
-        closest = addDays(entry.key, math.min(6, (fraction * 7).floor()));
-      }
+      closest = axis.slot(fraction * axis.length);
     }
     return closest;
   }
@@ -178,7 +251,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     final low = anchor.isBefore(target) ? anchor : target;
     final high = anchor.isAfter(target) ? anchor : target;
     if (_daily) {
-      final dayEnd = zonedMidnight(widget.zone, widget.end);
+      final dayEnd = _axis(widget.start).cutoff;
       final start = low.isAtSameMomentAs(dayEnd)
           ? low.subtract(_quarterHour)
           : low;
@@ -290,127 +363,180 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final daily = widget.view == PlannerView.daily;
-    final hours = zonedMidnight(
-      widget.zone,
-      widget.end,
-    ).difference(zonedMidnight(widget.zone, widget.start)).inHours;
-    final minimum = daily ? hours * _hourWidth : 7 * 92.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = math.max(minimum, constraints.maxWidth);
-        final today = civilDate(tz.TZDateTime.now(widget.zone));
-        return SingleChildScrollView(
-          child: Scrollbar(
-            controller: _horizontal,
-            thumbVisibility: width > constraints.maxWidth,
-            notificationPredicate: (notification) =>
-                notification.metrics.axis == Axis.horizontal,
-            child: SingleChildScrollView(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final monthly = widget.view == PlannerView.monthly;
+      final axis = _axis(widget.start);
+      final minimum = axis.length * (_daily ? _hourWidth : 92);
+      final width = math.max(minimum, constraints.maxWidth);
+      final today = civilDate(tz.TZDateTime.now(widget.zone));
+      final weeks = widget.end.difference(widget.start).inDays ~/ 7;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: Scrollbar(
               controller: _horizontal,
-              scrollDirection: Axis.horizontal,
-              child: MouseRegion(
-                onHover: (event) => _track(event.position),
-                child: SizedBox(
-                  width: width,
-                  child: Column(
-                    children: [
-                      if (daily)
-                        _strip(
-                          context,
-                          widget.start,
-                          widget.end,
-                          hours,
-                          width,
-                          today,
-                        )
-                      else
-                        for (
-                          var start = widget.start;
-                          start.isBefore(widget.end);
-                          start = addDays(start, 7)
-                        )
-                          _strip(
+              thumbVisibility: width > constraints.maxWidth,
+              notificationPredicate: (event) =>
+                  event.metrics.axis == Axis.horizontal,
+              child: SingleChildScrollView(
+                controller: _horizontal,
+                scrollDirection: Axis.horizontal,
+                child: MouseRegion(
+                  onHover: (event) => _track(event.position),
+                  child: SizedBox(
+                    width: width,
+                    height: constraints.maxHeight,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _header(
                             context,
-                            start,
-                            addDays(start, 7),
-                            7,
+                            axis,
                             width,
                             today,
+                            weekdaysOnly: monthly,
                           ),
-                      if (_anchor != null && _dragged == null)
-                        TextButton(
-                          onPressed: _clear,
-                          child: const Text('Cancel selection'),
-                        )
-                      else if (widget.onCreate != null)
-                        const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text(
-                            'Click a start and end, or drag an empty interval.',
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, viewport) {
+                                final bottom = width > constraints.maxWidth
+                                    ? 10.0
+                                    : 0.0;
+                                final usable = math.max(
+                                  0.0,
+                                  viewport.maxHeight - bottom,
+                                );
+                                return SingleChildScrollView(
+                                  padding: EdgeInsets.only(bottom: bottom),
+                                  child: Column(
+                                    children: [
+                                      if (!monthly)
+                                        _strip(context, axis, width, usable)
+                                      else
+                                        for (var week = 0; week < weeks; week++)
+                                          _strip(
+                                            context,
+                                            _axis(
+                                              addDays(widget.start, week * 7),
+                                            ),
+                                            width,
+                                            math.max(0.0, usable / weeks - 34),
+                                          ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                      const SizedBox(height: 12),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        );
-      },
+          if (_anchor != null && _dragged == null)
+            PositionedDirectional(
+              end: 12,
+              bottom: 14,
+              child: FilledButton.tonal(
+                onPressed: _clear,
+                child: const Text('Cancel selection'),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _header(
+    BuildContext context,
+    _GridAxis axis,
+    double width,
+    DateTime today, {
+    bool weekdaysOnly = false,
+    bool datesOnly = false,
+  }) {
+    final tokens = context.inTheme;
+    final local = MaterialLocalizations.of(context);
+    final weekday = DateFormat.EEEE(Localizations.localeOf(context).toString());
+    return Row(
+      children: [
+        for (var i = 0; i < axis.length.ceil(); i++)
+          SizedBox(
+            width: width * math.min(1.0, axis.length - i) / axis.length,
+            child: Container(
+              height: axis.daily || weekdaysOnly || datesOnly ? 34 : 50,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color:
+                    !axis.daily &&
+                        !weekdaysOnly &&
+                        addDays(axis.start, i) == today
+                    ? tokens.accentSoft
+                    : tokens.surfaceAlt,
+                border: Border(
+                  bottom: BorderSide(color: tokens.border),
+                  right: BorderSide(color: tokens.border),
+                ),
+              ),
+              child: axis.daily
+                  ? Text(
+                      _time(context, axis.first.add(Duration(hours: i))),
+                      maxLines: 1,
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!datesOnly)
+                          Text(
+                            weekday.format(addDays(axis.start, i)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        if (!weekdaysOnly)
+                          Text(
+                            datesOnly
+                                ? '${addDays(axis.start, i).day}'
+                                : local.formatShortMonthDay(
+                                    addDays(axis.start, i),
+                                  ),
+                            style: TextStyle(
+                              color:
+                                  datesOnly &&
+                                      addDays(axis.start, i).month !=
+                                          widget.month
+                                  ? tokens.ink3
+                                  : tokens.ink,
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+      ],
     );
   }
 
   Widget _strip(
     BuildContext context,
-    DateTime start,
-    DateTime end,
-    int columns,
+    _GridAxis axis,
     double width,
-    DateTime today,
+    double minHeight,
   ) {
-    final daily = widget.view == PlannerView.daily;
     final monthly = widget.view == PlannerView.monthly;
-    final first = zonedMidnight(widget.zone, start);
-    final cutoff = zonedMidnight(widget.zone, end);
-    final cell = width / columns;
+    final cell = width / axis.length;
     final rowHeight = monthly ? 30.0 : 44.0;
-    final local = MaterialLocalizations.of(context);
     final tokens = context.inTheme;
-    final weekday = DateFormat.EEEE(Localizations.localeOf(context).toString());
-    ({double left, double right})? positions(DateTime from, DateTime to) {
-      if (!from.isBefore(cutoff) || !to.isAfter(first)) return null;
-      final clippedStart = from.isBefore(first) ? first : from;
-      final clippedEnd = to.isAfter(cutoff) ? cutoff : to;
-      final left = daily
-          ? clippedStart.difference(first).inMilliseconds /
-                Duration.millisecondsPerHour
-          : civilDate(tz.TZDateTime.from(clippedStart, widget.zone))
-                .difference(start)
-                .inDays
-                .toDouble();
-      final right = daily
-          ? clippedEnd.difference(first).inMilliseconds /
-                Duration.millisecondsPerHour
-          : civilDate(
-                  tz.TZDateTime.from(
-                    clippedEnd.subtract(const Duration(microseconds: 1)),
-                    widget.zone,
-                  ),
-                ).difference(start).inDays +
-                1.0;
-      return (left: left, right: right);
-    }
-
     final interval = _preview;
-    final selection = interval == null
-        ? null
-        : positions(interval.start, interval.end);
+    final selection = interval == null ? null : axis.span(interval);
     final spans = <_Span>[];
     for (final appointment in widget.appointments) {
-      final span = positions(appointment.start, appointment.end);
+      final span = axis.span((start: appointment.start, end: appointment.end));
       if (span != null)
         spans.add((
           appointment: appointment,
@@ -446,113 +572,77 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
             span.appointment,
             compact: monthly,
             width: barWidth,
-            startVisible: !span.appointment.start.isBefore(first),
-            endVisible: !span.appointment.end.isAfter(cutoff),
+            startVisible: !_utcInstant(span.appointment.start)
+                .isBefore(axis.first),
+            endVisible: !_utcInstant(span.appointment.end).isAfter(axis.cutoff),
           ),
         ),
       );
     }
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Column(
-        children: [
-          Row(
+    return Column(
+      children: [
+        if (monthly)
+          _header(
+            context,
+            axis,
+            width,
+            civilDate(tz.TZDateTime.now(widget.zone)),
+            datesOnly: true,
+          ),
+        SizedBox(
+          height: math.max(
+            math.max(minHeight, monthly ? 45.0 : 64.0),
+            laneEnds.length * rowHeight + 8,
+          ),
+          child: Stack(
+            key: _grids.putIfAbsent(axis.start, GlobalKey.new),
             children: [
-              for (var i = 0; i < columns; i++)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: !daily && addDays(start, i) == today
-                          ? tokens.accentSoft
-                          : tokens.surfaceAlt,
-                      border: Border(
-                        bottom: BorderSide(color: tokens.border),
-                        right: BorderSide(color: tokens.border),
+              Positioned.fill(child: _emptyGrid(context, axis, width)),
+              ...bars,
+              if (selection != null && interval != null)
+                Positioned(
+                  left: selection.left * cell,
+                  width: math.max(
+                    1.0,
+                    (selection.right - selection.left) * cell,
+                  ),
+                  top: 2,
+                  bottom: 2,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tokens.accent.withValues(alpha: 0.18),
+                        border: Border.all(color: tokens.accent, width: 2),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Text(
+                          '${_time(context, interval.start)}–${_time(context, interval.end)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: tokens.ink),
+                        ),
                       ),
                     ),
-                    child: daily
-                        ? Text(
-                            _time(context, first.add(Duration(hours: i))),
-                            textAlign: TextAlign.center,
-                          )
-                        : Column(
-                            children: [
-                              Text(
-                                weekday.format(addDays(start, i)),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                local.formatShortMonthDay(addDays(start, i)),
-                                style: TextStyle(
-                                  color:
-                                      monthly &&
-                                          addDays(start, i).month !=
-                                              widget.month
-                                      ? tokens.ink3
-                                      : tokens.ink,
-                                ),
-                              ),
-                            ],
-                          ),
                   ),
                 ),
             ],
           ),
-          SizedBox(
-            height: math.max(
-              monthly ? 45.0 : 64.0,
-              laneEnds.length * rowHeight + 8,
-            ),
-            child: Stack(
-              key: _grids.putIfAbsent(start, GlobalKey.new),
-              children: [
-                Positioned.fill(child: _emptyGrid(context, columns)),
-                ...bars,
-                if (selection != null && interval != null)
-                  Positioned(
-                    left: selection.left * cell,
-                    width: math.max(
-                      1.0,
-                      (selection.right - selection.left) * cell,
-                    ),
-                    top: 2,
-                    bottom: 2,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: tokens.accent.withValues(alpha: 0.18),
-                          border: Border.all(color: tokens.accent, width: 2),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: Text(
-                            '${_time(context, interval.start)}–${_time(context, interval.end)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: tokens.ink),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _emptyGrid(BuildContext context, int columns) {
+  Widget _emptyGrid(BuildContext context, _GridAxis axis, double width) {
     final tokens = context.inTheme;
     final grid = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < columns; i++)
-          Expanded(
+        for (var i = 0; i < axis.length.ceil(); i++)
+          SizedBox(
+            width: width * math.min(1.0, axis.length - i) / axis.length,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(
@@ -609,14 +699,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     required bool endVisible,
   }) {
     final tokens = context.inTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = switch (item.confirmation) {
-      ConfirmationStatus.notSent => tokens.draft,
-      ConfirmationStatus.awaiting => tokens.sent,
-      ConfirmationStatus.confirmed =>
-        dark ? Colors.lightBlueAccent : Colors.blue.shade800,
-      ConfirmationStatus.declined => tokens.overdue,
-    };
+    final color = plannerStatusColor(context, item.confirmation);
     final times = '${_time(context, item.start)}–${_time(context, item.end)}';
     final title = item.clientName.isEmpty ? item.description : item.clientName;
     final draggable = item.canEdit && widget.onScheduleChanged != null;

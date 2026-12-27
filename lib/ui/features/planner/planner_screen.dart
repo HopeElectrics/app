@@ -237,78 +237,102 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                     padding: EdgeInsets.symmetric(
                       horizontal: ContentPanel.sideOf(wide: wide),
                     ),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SegmentedButton<PlannerView>(
-                          showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment(
-                              value: PlannerView.daily,
-                              label: Text('Daily'),
-                            ),
-                            ButtonSegment(
-                              value: PlannerView.weekly,
-                              label: Text('Weekly'),
-                            ),
-                            ButtonSegment(
-                              value: PlannerView.monthly,
-                              label: Text('Monthly'),
-                            ),
-                          ],
-                          selected: {_view},
-                          onSelectionChanged: (views) => setState(() {
-                            _view = views.single;
-                            _appointments = _load();
-                          }),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                    child: LayoutBuilder(
+                      builder: (context, toolbar) {
+                        final controls = Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            IconButton(
-                              tooltip: 'Previous period',
-                              onPressed: () => _move(-1),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            TextButton(
-                              onPressed: () => setState(() {
-                                _date = civilDate(tz.TZDateTime.now(_zone));
+                            SegmentedButton<PlannerView>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: PlannerView.daily,
+                                  label: Text('Daily'),
+                                ),
+                                ButtonSegment(
+                                  value: PlannerView.weekly,
+                                  label: Text('Weekly'),
+                                ),
+                                ButtonSegment(
+                                  value: PlannerView.monthly,
+                                  label: Text('Monthly'),
+                                ),
+                              ],
+                              selected: {_view},
+                              onSelectionChanged: (views) => setState(() {
+                                _view = views.single;
                                 _appointments = _load();
                               }),
-                              child: Text(context.tr('today')),
                             ),
-                            IconButton(
-                              tooltip: 'Next period',
-                              onPressed: () => _move(1),
-                              icon: const Icon(Icons.chevron_right),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Previous period',
+                                  onPressed: () => _move(-1),
+                                  icon: const Icon(Icons.chevron_left),
+                                ),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _date = civilDate(tz.TZDateTime.now(_zone));
+                                    _appointments = _load();
+                                  }),
+                                  child: Text(context.tr('today')),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next period',
+                                  onPressed: () => _move(1),
+                                  icon: const Icon(Icons.chevron_right),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        DropdownButton<String>(
-                          value: _assignee ?? '',
-                          onChanged: (id) =>
-                              setState(() => _assignee = id == '' ? null : id),
-                          items: [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('All assigned users'),
-                            ),
-                            for (final user in _users)
-                              DropdownMenuItem(
-                                value: user.id,
-                                child: Text(user.label),
+                            DropdownButton<String>(
+                              value: _assignee ?? '',
+                              onChanged: (id) => setState(
+                                () => _assignee = id == '' ? null : id,
                               ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('All assigned users'),
+                                ),
+                                for (final user in _users)
+                                  DropdownMenuItem(
+                                    value: user.id,
+                                    child: Text(user.label),
+                                  ),
+                              ],
+                            ),
                           ],
-                        ),
-                        if (_canCreate)
-                          FilledButton.icon(
-                            onPressed: _open,
-                            icon: const Icon(Icons.add),
-                            label: const Text('New appointment'),
-                          ),
-                      ],
+                        );
+                        if (!_canCreate) return controls;
+                        final create = FilledButton.icon(
+                          onPressed: _open,
+                          icon: const Icon(Icons.add),
+                          label: const Text('New appointment'),
+                        );
+                        if (toolbar.maxWidth < 630) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              controls,
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: create,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          spacing: 12,
+                          children: [
+                            Expanded(child: controls),
+                            create,
+                          ],
+                        );
+                      },
                     ),
                   ),
                   Padding(

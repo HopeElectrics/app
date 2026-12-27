@@ -1,0 +1,198 @@
+import 'dart:convert';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/api/client_api_model.dart';
+import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/entity_state.dart';
+import 'package:admin/ui/features/planner/planner_data.dart';
+import 'package:admin/ui/features/planner/planner_editor.dart';
+import 'package:admin/utils/formatting.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+class _Auth extends Fake implements AuthRepository {
+  @override
+  final session = ValueNotifier<AuthSession?>(
+    const AuthSession(
+      baseUrl: 'https://test',
+      isHosted: false,
+      accountId: 'account',
+      companies: [],
+      currentCompanyId: 'company',
+    ),
+  );
+}
+
+class _Clients extends Fake implements ClientRepository {
+  final client = Client.fromApi(const ClientApi(id: 'client', name: 'Roxy'));
+
+  @override
+  Stream<Client?> watch({required String companyId, required String id}) =>
+      Stream.value(client);
+
+  @override
+  Stream<List<Client>> watchPage({
+    required String companyId,
+    int loadedPages = 1,
+    String? search,
+    Set<EntityState> states = const {EntityState.active},
+    String sortField = 'name',
+    bool sortAscending = true,
+    Map<int, Set<String>> customFilters = const {},
+    Map<String, Set<String>> extraFilters = const {},
+    String? badgeModeId,
+  }) => Stream.value([client]);
+}
+
+class _Services extends Fake implements Services {
+  @override
+  final AuthRepository auth = _Auth();
+  @override
+  final ClientRepository clients = _Clients();
+  @override
+  Formatter? formatterIfReady(String companyId) => null;
+}
+
+void main() {
+  setUpAll(tz_data.initializeTimeZones);
+
+  testWidgets(
+    'save a new appointment, reopen it, edit it and read the saved values',
+    (tester) async {
+      final zone = tz.getLocation('Europe/Bucharest');
+      final start = tz.TZDateTime(zone, 2026, 12, 27);
+      final end = tz.TZDateTime(zone, 2026, 12, 28, 1);
+      final records = <Map<String, dynamic>>[];
+      final writes = <http.Request>[];
+      final api = PlannerApi(
+        ApiClient(
+          credentials: ValueNotifier(
+            const ApiCredentials(baseUrl: 'https://test', token: 'token'),
+          ),
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          httpClient: MockClient((request) async {
+            Object data;
+            if (request.url.path.endsWith('/options')) {
+              data = {'project_id': [], 'quote_id': [], 'task_id': []};
+            } else if (request.method == 'GET') {
+              data = records;
+            } else {
+              writes.add(request);
+              final input = jsonDecode(request.body) as Map<String, dynamic>;
+              if (request.method == 'POST') {
+                records.add({
+                  ...input,
+                  'client_name': 'Roxy',
+                  'can_edit': true,
+                });
+              } else {
+                records.single.addAll(input);
+              }
+              data = records.single;
+            }
+            return http.Response(
+              jsonEncode({'data': data}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+        ),
+      );
+      PlannerAppointment? item;
+      await tester.pumpWidget(
+        Provider<Services>.value(
+          value: _Services(),
+          child: MaterialApp(
+            theme: ThemeData(
+              brightness: Brightness.dark,
+              extensions: const [InTheme.dark],
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<bool>(
+                    context: context,
+                    builder: (_) => PlannerEditor(
+                      companyId: 'company',
+                      api: api,
+                      users: const [(id: 'worker', label: 'Worker')],
+                      currentUserId: 'worker',
+                      zone: zone,
+                      initialStart: start,
+                      initialEnd: end,
+                      appointment: item,
+                    ),
+                  ),
+                  child: const Text('Open editor'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      Finder field(String label) => find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+
+      Future<void> open() async {
+        await tester.tap(find.text('Open editor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Save appointment').hitTestable(), findsOneWidget);
+        expect(find.text('Europe/Bucharest'), findsNothing);
+        expect(field('Address'), findsNothing);
+        expect(
+          tester.getTopLeft(field('client')).dy,
+          lessThan(tester.getTopLeft(field('Work description')).dy),
+        );
+        expect(
+          tester.getTopLeft(field('Start date')).dy,
+          lessThan(tester.getTopLeft(field('End date')).dy),
+        );
+      }
+
+      await open();
+      await tester.enterText(field('client'), 'Rox');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Roxy').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        field('Work description'),
+        'Electrical installation',
+      );
+      await tester.tap(find.text('Save appointment'));
+      await tester.pumpAndSettle();
+      expect(writes.single.method, 'POST');
+      expect(find.byType(PlannerEditor), findsNothing);
+      expect(records.single['starts_at'], start.toUtc().toIso8601String());
+
+      item = (await api.appointments(start, end)).single;
+      await open();
+      await tester.enterText(
+        field('Work description'),
+        'Electrical inspection',
+      );
+      await tester.tap(find.text('Save appointment'));
+      await tester.pumpAndSettle();
+      expect(writes.last.method, 'PUT');
+      expect(find.byType(PlannerEditor), findsNothing);
+      final refreshed = (await api.appointments(start, end)).single;
+      expect(refreshed.description, 'Electrical inspection');
+      expect(refreshed.start.isAtSameMomentAs(start), isTrue);
+      expect(refreshed.end.isAtSameMomentAs(end), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

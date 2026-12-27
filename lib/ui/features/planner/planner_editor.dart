@@ -4,6 +4,7 @@ import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/client_picker_field.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
@@ -47,9 +48,6 @@ class _PlannerEditorState extends State<PlannerEditor> {
   late final _description = TextEditingController(
     text: widget.appointment?.description,
   );
-  late final _address = TextEditingController(
-    text: widget.appointment?.address,
-  );
   late String? _clientId = widget.appointment?.clientId;
   late String? _assignee = widget.appointment == null
       ? widget.currentUserId
@@ -86,7 +84,6 @@ class _PlannerEditorState extends State<PlannerEditor> {
   @override
   void dispose() {
     _description.dispose();
-    _address.dispose();
     super.dispose();
   }
 
@@ -94,21 +91,6 @@ class _PlannerEditorState extends State<PlannerEditor> {
     if (_busy || client?.id == _clientId) return;
     setState(() {
       _clientId = client?.id;
-      if (client != null) {
-        final country = context.read<Services>().statics.country(
-          client.countryId,
-        );
-        _address.text = [
-          client.address1,
-          client.address2,
-          client.city,
-          client.state,
-          client.postalCode,
-          country?.name ?? '',
-        ].where((part) => part.trim().isNotEmpty).join(', ');
-      } else {
-        _address.clear();
-      }
       _references.updateAll((_, _) => null);
       _options = _clientId == null
           ? null
@@ -117,6 +99,13 @@ class _PlannerEditorState extends State<PlannerEditor> {
   }
 
   void _setDateTime(DateTime date, TimeOfDay time, {required bool start}) {
+    final existing = start ? _start : _end;
+    if (existing.year == date.year &&
+        existing.month == date.month &&
+        existing.day == date.day &&
+        existing.hour == time.hour &&
+        existing.minute == time.minute)
+      return;
     final chosen = tz.TZDateTime(
       widget.zone,
       date.year,
@@ -152,7 +141,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
       );
       return;
     }
-    if (!_end.isAfter(_start)) {
+    if (_end.microsecondsSinceEpoch <= _start.microsecondsSinceEpoch) {
       setState(() => _error = 'The end must be after the start.');
       return;
     }
@@ -168,7 +157,6 @@ class _PlannerEditorState extends State<PlannerEditor> {
         'assigned_user_id': _assignee,
         ..._references,
         'description': _description.text.trim(),
-        'address': _address.text.trim(),
         'starts_at': _start.toUtc().toIso8601String(),
         'ends_at': _end.toUtc().toIso8601String(),
         'confirmation_status': _confirmation.code,
@@ -228,15 +216,20 @@ class _PlannerEditorState extends State<PlannerEditor> {
     );
     final tokens = context.inTheme;
     final enabled = _editable && !_busy;
+    final theme = Theme.of(context);
     return PopScope(
       canPop: !_busy,
       child: Dialog(
         backgroundColor: tokens.surface,
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: tokens.border),
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: SizedBox(
-          width: 520,
+          width: 640,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,7 +245,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
                             : _editable
                             ? 'Edit appointment'
                             : 'Appointment',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: theme.textTheme.titleLarge,
                       ),
                     ),
                     if (enabled &&
@@ -266,107 +259,140 @@ class _PlannerEditorState extends State<PlannerEditor> {
                           includeEdit: false,
                         ),
                       ),
+                    IconButton(
+                      tooltip: context.tr('close'),
+                      onPressed: _busy ? null : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 10,
-                      children: [
-                        PlannerDateTimeFields(
-                          start: _start,
-                          end: _end,
-                          formatter: formatter,
-                          enabled: enabled,
-                          onChanged: _setDateTime,
-                        ),
-                        Text(
-                          widget.zone.name,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (!widget.reschedule) ...[
-                          if (_editable) ...[
-                            ClientPickerField(
-                              companyId: widget.companyId,
-                              selectedClientId: _clientId ?? '',
-                              onSelected: _selectClient,
-                              enabled: enabled,
+                    child: Theme(
+                      data: theme.copyWith(
+                        inputDecorationTheme: theme.inputDecorationTheme
+                            .copyWith(
+                              constraints: const BoxConstraints(minHeight: 44),
                             ),
-                            _choiceField(
-                              'Assigned user',
-                              widget.users,
-                              _assignee,
-                              (id) => setState(() => _assignee = id),
-                              clearable: false,
-                            ),
-                          ] else
-                            Text(widget.appointment!.clientName),
-                          TextField(
-                            controller: _description,
-                            readOnly: !enabled,
-                            maxLines: 2,
-                            minLines: 1,
-                            maxLength: 1000,
-                            decoration: const InputDecoration(
-                              labelText: 'Work description',
-                              counterText: '',
-                            ),
-                          ),
-                          TextField(
-                            controller: _address,
-                            readOnly: !enabled,
-                            maxLength: 1000,
-                            decoration: InputDecoration(
-                              labelText: context.tr('address'),
-                              counterText: '',
-                            ),
-                          ),
-                          if (_options != null && _editable) _referenceFields(),
-                          DropdownButtonFormField<ConfirmationStatus>(
-                            initialValue: _confirmation,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Customer confirmation',
-                            ),
-                            items: [
-                              for (final status in ConfirmationStatus.values)
-                                DropdownMenuItem(
-                                  value: status,
-                                  child: Text(status.label),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 6,
+                        children: [
+                          if (!widget.reschedule) ...[
+                            if (_editable)
+                              ClientPickerField(
+                                companyId: widget.companyId,
+                                selectedClientId: _clientId ?? '',
+                                onSelected: _selectClient,
+                                label: context.tr('client'),
+                                enabled: enabled,
+                              )
+                            else
+                              Text(widget.appointment!.clientName),
+                            LabeledField(
+                              label: 'Work description',
+                              child: TextField(
+                                controller: _description,
+                                readOnly: !enabled,
+                                maxLines: 2,
+                                minLines: 1,
+                                maxLength: 1000,
+                                decoration: const InputDecoration(
+                                  labelText: 'Work description',
+                                  counterText: '',
                                 ),
-                            ],
-                            onChanged: enabled
-                                ? (status) =>
-                                      setState(() => _confirmation = status!)
-                                : null,
-                          ),
-                        ],
-                        if (_error != null)
-                          Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
+                            if (_editable)
+                              _choiceField(
+                                'Assigned user',
+                                widget.users,
+                                _assignee,
+                                (id) => setState(() => _assignee = id),
+                                clearable: false,
+                              ),
+                            Divider(color: tokens.border),
+                          ],
+                          PlannerDateTimeFields(
+                            start: _start,
+                            end: _end,
+                            formatter: formatter,
+                            enabled: enabled,
+                            onChanged: _setDateTime,
                           ),
-                      ],
+                          if (!widget.reschedule)
+                            LabeledField(
+                              label: 'Customer confirmation',
+                              child:
+                                  DropdownButtonFormField<ConfirmationStatus>(
+                                    initialValue: _confirmation,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Customer confirmation',
+                                    ),
+                                    items: [
+                                      for (final status
+                                          in ConfirmationStatus.values)
+                                        DropdownMenuItem(
+                                          value: status,
+                                          child: Row(
+                                            spacing: 8,
+                                            children: [
+                                              Icon(
+                                                Icons.circle,
+                                                size: 8,
+                                                color: plannerStatusColor(
+                                                  context,
+                                                  status,
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  status.label,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: enabled
+                                        ? (status) => setState(
+                                            () => _confirmation = status!,
+                                          )
+                                        : null,
+                                  ),
+                            ),
+                          if (_options != null && _editable) _referenceFields(),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Divider(color: tokens.border),
+                if (_error != null)
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                Wrap(
+                  alignment: WrapAlignment.end,
                   spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    TextButton(
+                    OutlinedButton(
                       onPressed: _busy ? null : () => Navigator.pop(context),
                       child: Text(context.tr(_editable ? 'cancel' : 'close')),
                     ),
                     if (_editable)
                       FilledButton(
                         onPressed: _busy ? null : _save,
-                        child: Text(context.tr('save')),
+                        child: Text(_busy ? 'Saving…' : 'Save appointment'),
                       ),
                   ],
                 ),
@@ -393,23 +419,28 @@ class _PlannerEditorState extends State<PlannerEditor> {
         );
       }
       final data = snapshot.data!;
-      return Column(
-        spacing: 8,
-        children: [
-          for (final (key, label) in [
-            ('project_id', context.tr('project')),
-            ('quote_id', context.tr('quote')),
-            ('task_id', context.tr('task')),
-          ])
-            if ((data[key] as List).isNotEmpty)
-              _choiceField(
-                label,
-                plannerChoices(data[key]),
-                _references[key],
-                (id) => setState(() => _references[key] = id),
-              ),
-        ],
-      );
+      final fields = [
+        for (final (key, label) in [
+          ('project_id', context.tr('project')),
+          ('quote_id', context.tr('quote')),
+          ('task_id', context.tr('task')),
+        ])
+          if ((data[key] as List).isNotEmpty)
+            _choiceField(
+              label,
+              plannerChoices(data[key]),
+              _references[key],
+              (id) => setState(() => _references[key] = id),
+            ),
+      ];
+      return fields.isEmpty
+          ? const SizedBox.shrink()
+          : ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Related records'),
+              children: fields,
+            );
     },
   );
 }
@@ -439,7 +470,7 @@ class PlannerDateTimeFields extends StatelessWidget {
           width: width,
           child: InDateField(
             labelText: '$label date',
-            value: value,
+            value: DateTime(value.year, value.month, value.day),
             formatter: formatter,
             enabled: enabled,
             onChanged: (date) {

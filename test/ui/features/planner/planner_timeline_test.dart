@@ -26,16 +26,18 @@ Widget timeline({
   required List<PlannerAppointment> jobs,
   required ValueChanged<PlannerAppointment> open,
   ValueChanged<PlannerInterval>? create,
+  tz.Location? zone,
   Future<void> Function(PlannerAppointment, PlannerInterval)? change,
 }) => MaterialApp(
   theme: ThemeData(extensions: const [InTheme.light]),
   home: Scaffold(
     body: PlannerTimeline(
+      key: ValueKey((view, start)),
       view: view,
       start: start,
       end: end,
       month: start.month,
-      zone: tz.UTC,
+      zone: zone ?? tz.UTC,
       appointments: jobs,
       onOpen: open,
       onCreate: create,
@@ -206,6 +208,85 @@ void main() {
       );
       expect(shorter.start, tz.TZDateTime(zone, 2026, 3, 27, 8, 15));
       expect(shorter.end, later.end);
+    },
+  );
+
+  testWidgets(
+    'the December 27 midnight job occupies only its actual dates and hours',
+    (tester) async {
+      final zone = tz.getLocation('Europe/Bucharest');
+      final sunday = DateTime.utc(2026, 12, 27);
+      final monday = addDays(sunday, 1);
+      final tuesday = addDays(monday, 1);
+      final work = job(
+        'Electrical installation',
+        '2026-12-27T00:00:00+02:00',
+        '2026-12-28T01:00:00+02:00',
+      );
+      final bar = find.byKey(ValueKey(work.id));
+
+      await tester.pumpWidget(
+        timeline(
+          view: PlannerView.daily,
+          start: monday,
+          end: tuesday,
+          zone: zone,
+          jobs: [work],
+          open: (_) {},
+        ),
+      );
+      final midnight = tester.getCenter(find.text('00:00'));
+      expect(tester.getRect(bar).left, closeTo(midnight.dx - 32, 0.1));
+      expect(tester.getSize(bar).width, closeTo(64, 0.1));
+
+      await tester.pumpWidget(
+        timeline(
+          view: PlannerView.daily,
+          start: tuesday,
+          end: addDays(tuesday, 1),
+          zone: zone,
+          jobs: [work],
+          open: (_) {},
+        ),
+      );
+      expect(bar, findsNothing);
+
+      await tester.pumpWidget(
+        timeline(
+          view: PlannerView.weekly,
+          start: monday,
+          end: addDays(monday, 7),
+          zone: zone,
+          jobs: [work],
+          open: (_) {},
+        ),
+      );
+      expect(
+        tester.getCenter(bar).dx,
+        closeTo(tester.getCenter(find.text('Monday')).dx, 0.1),
+      );
+      expect(tester.getSize(bar).width, closeTo(800 / 7 - 2, 0.1));
+
+      await tester.pumpWidget(
+        timeline(
+          view: PlannerView.monthly,
+          start: addDays(monday, -7),
+          end: addDays(monday, 7),
+          zone: zone,
+          jobs: [work],
+          open: (_) {},
+        ),
+      );
+      expect(find.text('Monday'), findsOneWidget);
+      expect(bar, findsNWidgets(2));
+      expect(
+        tester.getCenter(bar.first).dx,
+        closeTo(tester.getCenter(find.text('Sunday')).dx, 0.1),
+      );
+      expect(
+        tester.getCenter(bar.last).dx,
+        closeTo(tester.getCenter(find.text('Monday')).dx, 0.1),
+      );
     },
   );
 

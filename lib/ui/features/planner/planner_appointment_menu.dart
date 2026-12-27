@@ -1,3 +1,4 @@
+import 'package:admin/app/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'planner_data.dart';
@@ -24,3 +25,16 @@ List<PopupMenuEntry<PlannerAction>> plannerActions(
     child: Text('Delete appointment'),
   ),
 ];
+
+Color plannerStatusColor(BuildContext context, ConfirmationStatus status) {
+  final tokens = context.inTheme;
+  return switch (status) {
+    ConfirmationStatus.notSent => tokens.draft,
+    ConfirmationStatus.awaiting => tokens.sent,
+    ConfirmationStatus.confirmed =>
+      Theme.of(context).brightness == Brightness.dark
+          ? Colors.lightBlueAccent
+          : Colors.blue.shade800,
+    ConfirmationStatus.declined => tokens.overdue,
+  };
+}
