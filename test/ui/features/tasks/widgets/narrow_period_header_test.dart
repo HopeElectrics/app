@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/legacy_material_theme.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/ui/features/tasks/views/task_daily_screen.dart';
 import 'package:admin/ui/features/tasks/views/task_weekly_screen.dart';
@@ -118,6 +119,62 @@ void main() {
       // binding looks for pending ones.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
+    });
+  }
+
+  // `LegacyMaterialTheme` is over every route in the app and hands down the
+  // framework's icon colour, which a filled icon button takes over its own:
+  // Log Time was a black plus on a black disc. A test without it passes.
+  for (final (name, preset) in const [
+    ('lightSand', InTheme.lightSand),
+    ('lightMist', InTheme.lightMist),
+    ('lightPaper', InTheme.lightPaper),
+    ('darkEspresso', InTheme.darkEspresso),
+    ('darkMidnight', InTheme.darkMidnight),
+    ('darkCarbon', InTheme.darkCarbon),
+  ]) {
+    testWidgets('the Log Time plus reads on its button, $name', (tester) async {
+      final fixture = await buildFixture(
+        companies: const [FakeCompany(id: 'co1', name: 'Acme')],
+      );
+      addTearDown(fixture.dispose);
+      for (final accent in const [
+        null,
+        Color(0xFFFFFFFF),
+        Color(0xFF000000),
+        Color(0xFF84CC16),
+      ]) {
+        final theme = buildInTheme(preset, accentOverride: accent);
+        await tester.pumpWidget(
+          wrapWithShell(
+            fixture.services,
+            Theme(
+              data: theme,
+              child: LegacyMaterialTheme(
+                child: Center(child: LogTimeIconButton(onPressed: () {})),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final glyph = tester.widget<RichText>(
+          find.descendant(
+            of: find.byIcon(Icons.add),
+            matching: find.byType(RichText),
+          ),
+        );
+        final fill = tester.widget<Material>(
+          find.descendant(
+            of: find.byType(LogTimeIconButton),
+            matching: find.byType(Material),
+          ),
+        );
+        expect(
+          colorContrast(glyph.text.style!.color!, fill.color!),
+          greaterThanOrEqualTo(3),
+          reason: 'accent $accent',
+        );
+      }
     });
   }
 }

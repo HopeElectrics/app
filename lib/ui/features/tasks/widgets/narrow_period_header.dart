@@ -98,3 +98,30 @@ class NarrowPeriodHeader extends StatelessWidget {
     );
   }
 }
+
+/// Log Time as an icon, among [NarrowPeriodHeader.actions].
+///
+/// It names both of its colours. A filled icon button's own icon colour gives
+/// way to the ambient `IconTheme`, and under `LegacyMaterialTheme`, which is
+/// over every route, that is the framework's black or white: on the tonal
+/// fill, which falls back to `ink`, the plus was black on black in the light
+/// themes and white on white in the dark ones.
+class LogTimeIconButton extends StatelessWidget {
+  const LogTimeIconButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return IconButton.filledTonal(
+      tooltip: context.tr('log_time'),
+      style: IconButton.styleFrom(
+        backgroundColor: tokens.accentSoft,
+        foregroundColor: tokens.accentInk,
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.add),
+    );
+  }
+}

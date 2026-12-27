@@ -395,11 +395,9 @@ class _WeeklyHeader extends StatelessWidget {
         onToday: vm.goToToday,
         actions: [
           if (mayCreate)
-            IconButton.filledTonal(
-              tooltip: context.tr('log_time'),
+            LogTimeIconButton(
               onPressed: () =>
                   TaskDailyActions.logTime(context, vm.companyId, logDay),
-              icon: const Icon(Icons.add),
             ),
           WeeklyOverflowMenu(formatter: formatter, hoursMinutes: hoursMinutes),
         ],

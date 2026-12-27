@@ -103,11 +103,9 @@ class TaskDailyHeader extends StatelessWidget {
             ),
           ?duplicateYesterday,
           if (mayCreate)
-            IconButton.filledTonal(
-              tooltip: context.tr('log_time'),
+            LogTimeIconButton(
               onPressed: () =>
                   TaskDailyActions.logTime(context, vm.companyId, vm.day),
-              icon: const Icon(Icons.add),
             ),
         ],
       );
