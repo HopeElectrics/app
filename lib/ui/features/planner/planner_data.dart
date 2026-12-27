@@ -14,6 +14,10 @@ enum ConfirmationStatus {
   final String label;
 }
 
+typedef PlannerInterval = ({DateTime start, DateTime end});
+
+enum PlannerAction { edit, reschedule, completion, delete }
+
 class PlannerAppointment {
   PlannerAppointment(Map<String, dynamic> data)
     : id = data['id'] as String,
@@ -92,6 +96,23 @@ class PlannerApi {
         body: body,
       );
     }
+  }
+
+  Future<void> reschedule(String id, PlannerInterval interval) => _update(id, {
+    'starts_at': interval.start.toUtc().toIso8601String(),
+    'ends_at': interval.end.toUtc().toIso8601String(),
+  });
+
+  Future<void> setCompleted(String id, bool completed) =>
+      _update(id, {'completed': completed});
+
+  Future<void> _update(String id, Map<String, dynamic> body) async {
+    await client.mutate(
+      method: 'PATCH',
+      path: '$_path/$id',
+      idempotencyKey: const Uuid().v4(),
+      body: body,
+    );
   }
 
   Future<void> delete(String id) async {

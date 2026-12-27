@@ -103,10 +103,17 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     _appointments = _load();
   });
 
-  Future<void> _open([PlannerAppointment? appointment]) async {
+  Future<void> _open({
+    PlannerAppointment? appointment,
+    PlannerInterval? interval,
+    bool reschedule = false,
+  }) async {
     final now = tz.TZDateTime.now(_zone);
     final hour = _date == civilDate(now) ? now.hour + 1 : 8;
-    final changed = await showDialog<bool>(
+    final start =
+        interval?.start ??
+        tz.TZDateTime(_zone, _date.year, _date.month, _date.day, hour);
+    final result = await showDialog<Object>(
       context: context,
       builder: (context) => PlannerEditor(
         companyId: widget.companyId,
@@ -114,17 +121,73 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         users: _users,
         currentUserId: _assignee ?? _currentUserId,
         zone: _zone,
-        initialStart: tz.TZDateTime(
-          _zone,
-          _date.year,
-          _date.month,
-          _date.day,
-          hour,
-        ),
+        initialStart: start,
+        initialEnd: interval?.end ?? start.add(const Duration(hours: 1)),
         appointment: appointment,
+        reschedule: reschedule,
       ),
     );
-    if (mounted && changed == true) setState(() => _appointments = _load());
+    if (!mounted) return;
+    if (result == true) {
+      setState(() => _appointments = _load());
+    } else if (result is PlannerAction && appointment != null) {
+      await _action(appointment, result);
+    }
+  }
+
+  bool _isCurrentCompany() =>
+      context.read<Services>().auth.session.value?.currentCompanyId ==
+      widget.companyId;
+
+  Future<void> _persist(Future<void> Function() save) async {
+    if (!_isCurrentCompany()) return;
+    try {
+      await save();
+      if (mounted && _isCurrentCompany())
+        setState(() => _appointments = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the appointment. Please try again.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _action(PlannerAppointment item, PlannerAction action) async {
+    if (!_isCurrentCompany()) return;
+    switch (action) {
+      case PlannerAction.edit:
+        await _open(appointment: item);
+      case PlannerAction.reschedule:
+        await _open(appointment: item, reschedule: true);
+      case PlannerAction.completion:
+        await _persist(() => widget.api.setCompleted(item.id, !item.completed));
+      case PlannerAction.delete:
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Delete appointment?'),
+            content: const Text(
+              'This removes the appointment from the Planner.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.tr('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(context.tr('delete')),
+              ),
+            ],
+          ),
+        );
+        if (mounted && confirm == true)
+          await _persist(() => widget.api.delete(item.id));
+    }
   }
 
   Widget _error(String label, VoidCallback retry) => Center(
@@ -243,7 +306,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                           FilledButton.icon(
                             onPressed: _open,
                             icon: const Icon(Icons.add),
-                            label: const Text('Schedule'),
+                            label: const Text('New appointment'),
                           ),
                       ],
                     ),
@@ -293,7 +356,21 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                             month: _date.month,
                             zone: _zone,
                             appointments: filtered,
-                            onOpen: _open,
+                            onOpen: (item) => _open(appointment: item),
+                            onCreate: _canCreate
+                                ? (interval) => _open(interval: interval)
+                                : null,
+                            onScheduleChanged: (item, interval) => _persist(
+                              () => widget.api.reschedule(item.id, interval),
+                            ),
+                            onAction: _action,
+                            militaryTime:
+                                context
+                                    .read<Services>()
+                                    .formatterIfReady(widget.companyId)
+                                    ?.settings
+                                    .enableMilitaryTime ??
+                                MediaQuery.alwaysUse24HourFormatOf(context),
                           );
                         },
                       ),
