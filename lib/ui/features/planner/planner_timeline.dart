@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'planner_data.dart';
