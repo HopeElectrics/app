@@ -21,7 +21,8 @@ class PlannerScreen extends StatelessWidget {
       valueListenable: services.auth.session,
       builder: (context, session, _) {
         final companyId = session?.currentCompanyId;
-        if (companyId == null || companyId.isEmpty) return const SizedBox.shrink();
+        if (companyId == null || companyId.isEmpty)
+          return const SizedBox.shrink();
         return _CompanyPlanner(
           key: ValueKey(companyId),
           companyId: companyId,
@@ -33,7 +34,11 @@ class PlannerScreen extends StatelessWidget {
 }
 
 class _CompanyPlanner extends StatefulWidget {
-  const _CompanyPlanner({super.key, required this.companyId, required this.api});
+  const _CompanyPlanner({
+    super.key,
+    required this.companyId,
+    required this.api,
+  });
   final String companyId;
   final PlannerApi api;
 
@@ -83,7 +88,10 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
 
   Future<List<PlannerAppointment>> _load() {
     final range = _range;
-    return widget.api.appointments(zonedMidnight(_zone, range.start), zonedMidnight(_zone, range.end));
+    return widget.api.appointments(
+      zonedMidnight(_zone, range.start),
+      zonedMidnight(_zone, range.end),
+    );
   }
 
   void _move(int direction) => setState(() {
@@ -106,7 +114,13 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         users: _users,
         currentUserId: _assignee ?? _currentUserId,
         zone: _zone,
-        initialStart: tz.TZDateTime(_zone, _date.year, _date.month, _date.day, hour),
+        initialStart: tz.TZDateTime(
+          _zone,
+          _date.year,
+          _date.month,
+          _date.day,
+          hour,
+        ),
         appointment: appointment,
       ),
     );
@@ -137,7 +151,10 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _error('Could not open Planner. Retry', () => setState(() => _ready = _initialize()));
+            return _error(
+              'Could not open Planner. Retry',
+              () => setState(() => _ready = _initialize()),
+            );
           }
           return LayoutBuilder(
             builder: (context, constraints) {
@@ -154,7 +171,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: ContentPanel.sideOf(wide: wide)),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ContentPanel.sideOf(wide: wide),
+                    ),
                     child: Wrap(
                       spacing: 12,
                       runSpacing: 8,
@@ -163,9 +182,18 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                         SegmentedButton<PlannerView>(
                           showSelectedIcon: false,
                           segments: const [
-                            ButtonSegment(value: PlannerView.daily, label: Text('Daily')),
-                            ButtonSegment(value: PlannerView.weekly, label: Text('Weekly')),
-                            ButtonSegment(value: PlannerView.monthly, label: Text('Monthly')),
+                            ButtonSegment(
+                              value: PlannerView.daily,
+                              label: Text('Daily'),
+                            ),
+                            ButtonSegment(
+                              value: PlannerView.weekly,
+                              label: Text('Weekly'),
+                            ),
+                            ButtonSegment(
+                              value: PlannerView.monthly,
+                              label: Text('Monthly'),
+                            ),
                           ],
                           selected: {_view},
                           onSelectionChanged: (views) => setState(() {
@@ -176,8 +204,11 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(tooltip: 'Previous period', onPressed: () => _move(-1),
-                              icon: const Icon(Icons.chevron_left)),
+                            IconButton(
+                              tooltip: 'Previous period',
+                              onPressed: () => _move(-1),
+                              icon: const Icon(Icons.chevron_left),
+                            ),
                             TextButton(
                               onPressed: () => setState(() {
                                 _date = civilDate(tz.TZDateTime.now(_zone));
@@ -185,17 +216,27 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                               }),
                               child: Text(context.tr('today')),
                             ),
-                            IconButton(tooltip: 'Next period', onPressed: () => _move(1),
-                              icon: const Icon(Icons.chevron_right)),
+                            IconButton(
+                              tooltip: 'Next period',
+                              onPressed: () => _move(1),
+                              icon: const Icon(Icons.chevron_right),
+                            ),
                           ],
                         ),
                         DropdownButton<String>(
                           value: _assignee ?? '',
-                          onChanged: (id) => setState(() => _assignee = id == '' ? null : id),
+                          onChanged: (id) =>
+                              setState(() => _assignee = id == '' ? null : id),
                           items: [
-                            const DropdownMenuItem(value: '', child: Text('All assigned users')),
+                            const DropdownMenuItem(
+                              value: '',
+                              child: Text('All assigned users'),
+                            ),
                             for (final user in _users)
-                              DropdownMenuItem(value: user.id, child: Text(user.label)),
+                              DropdownMenuItem(
+                                value: user.id,
+                                child: Text(user.label),
+                              ),
                           ],
                         ),
                         if (_canCreate)
@@ -208,8 +249,16 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(ContentPanel.sideOf(wide: wide), 8, 12, 0),
-                    child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+                    padding: EdgeInsets.fromLTRB(
+                      ContentPanel.sideOf(wide: wide),
+                      8,
+                      12,
+                      0,
+                    ),
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
                   Expanded(
                     child: ContentPanel(
@@ -217,16 +266,25 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                       child: FutureBuilder<List<PlannerAppointment>>(
                         future: _appointments,
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState != ConnectionState.done) {
-                            return const Center(child: CircularProgressIndicator());
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
                           }
                           if (snapshot.hasError) {
-                            return _error('Could not load appointments. Retry',
-                              () => setState(() => _appointments = _load()));
+                            return _error(
+                              'Could not load appointments. Retry',
+                              () => setState(() => _appointments = _load()),
+                            );
                           }
-                          final filtered = snapshot.data!.where(
-                            (item) => _assignee == null || item.assignedUserId == _assignee,
-                          ).toList();
+                          final filtered = snapshot.data!
+                              .where(
+                                (item) =>
+                                    _assignee == null ||
+                                    item.assignedUserId == _assignee,
+                              )
+                              .toList();
                           return PlannerTimeline(
                             key: ValueKey((_view, range.start)),
                             view: _view,

@@ -61,7 +61,10 @@ class PlannerApi {
     return result['data'] as Map<String, dynamic>;
   }
 
-  Future<List<PlannerAppointment>> appointments(DateTime from, DateTime to) async {
+  Future<List<PlannerAppointment>> appointments(
+    DateTime from,
+    DateTime to,
+  ) async {
     final result = await client.getOneWithQuery(
       _path,
       query: {
@@ -74,15 +77,28 @@ class PlannerApi {
         .toList();
   }
 
-  Future<void> save(String id, Map<String, dynamic> body, {required bool create}) async {
+  Future<void> save(
+    String id,
+    Map<String, dynamic> body, {
+    required bool create,
+  }) async {
     if (create) {
       await client.postJson(_path, body: {'id': id, ...body});
     } else {
-      await client.mutate(method: 'PUT', path: '$_path/$id', idempotencyKey: const Uuid().v4(), body: body);
+      await client.mutate(
+        method: 'PUT',
+        path: '$_path/$id',
+        idempotencyKey: const Uuid().v4(),
+        body: body,
+      );
     }
   }
 
   Future<void> delete(String id) async {
-    await client.mutate(method: 'DELETE', path: '$_path/$id', idempotencyKey: const Uuid().v4());
+    await client.mutate(
+      method: 'DELETE',
+      path: '$_path/$id',
+      idempotencyKey: const Uuid().v4(),
+    );
   }
 }
