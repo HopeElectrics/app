@@ -3912,6 +3912,7 @@
   "task_lines_n_tasks": ":count Aufgaben",
   "receipt_why_totals_differ": "Zwischensumme :subtotal + Steuer :tax ergibt :sum, nicht :total. Ein Trinkgeld oder eine falsch gelesene Ziffer?",
   "receipt_why_largest_amount": "Keine SUMME-Zeile: Dies ist der größte Betrag im unteren Bereich.",
+  "receipt_why_other_amount": "Auf dem Beleg steht auch :other. Eine falsch gelesene Ziffer?",
   "receipt_why_empty_tip": "Die Trinkgeld-Zeile ist leer, die Summe enthält also möglicherweise kein Trinkgeld.",
   "receipt_why_ambiguous_date": ":date könnte auch :other sein.",
   "receipt_why_tax_rate": ":rate von :net ergibt :expected, nicht :amount. Ein Teil des Belegs ist möglicherweise steuerfrei.",

@@ -3832,6 +3832,7 @@
   "task_lines_n_tasks": ":count tasques",
   "receipt_why_totals_differ": "Subtotal :subtotal + impost :tax fa :sum, no :total. Una propina, o un dígit mal llegit?",
   "receipt_why_largest_amount": "No hi ha cap línia de TOTAL: aquest és l'import més alt prop del final.",
+  "receipt_why_other_amount": "El rebut també mostra :other. Un dígit mal llegit?",
   "receipt_why_empty_tip": "La línia de la propina és buida, així que potser el total no inclou propina.",
   "receipt_why_ambiguous_date": ":date també podria ser :other.",
   "receipt_why_tax_rate": "El :rate de :net és :expected, no :amount. Potser una part del rebut no està gravada.",

@@ -144,6 +144,7 @@ void main() {
     Future<ExpenseEditViewModel> readIt(
       WidgetTester tester, {
       TextDirection direction = TextDirection.ltr,
+      ReceiptRead? other,
     }) async {
       final scanner = _FakeScanner();
       final vm = form(scanner, tiers: 2);
@@ -166,11 +167,34 @@ void main() {
       );
       unawaited(vm.readReceipt(photo));
       await tester.pump();
-      scanner.finish(read);
+      scanner.finish(other ?? read);
       await tester.pump();
       await tester.pump();
       return vm;
     }
+
+    testWidgets('a total a larger amount speaks against says which', (
+      tester,
+    ) async {
+      await readIt(
+        tester,
+        other: ReceiptRead(
+          scan: ReceiptScan(
+            total: ReceiptField(
+              Decimal.parse('0.6'),
+              ReceiptConfidence.check,
+              reason: ReceiptCheckReason.otherAmount,
+              alternative: Decimal.parse('30.6'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('From receipt: check'), findsOneWidget);
+      expect(
+        find.text('The receipt also shows 30.6. A misread digit?'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('the strip says what failed; the amount says why; the '
         'failing tax is offered with Use', (tester) async {

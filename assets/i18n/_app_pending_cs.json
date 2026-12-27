@@ -3919,6 +3919,7 @@
   "task_lines_n_tasks": "Úlohy: :count",
   "receipt_why_totals_differ": "Mezisoučet :subtotal + daň :tax je :sum, ne :total. Spropitné, nebo špatně přečtená číslice?",
   "receipt_why_largest_amount": "Chybí řádek CELKEM: toto je nejvyšší částka u spodního okraje.",
+  "receipt_why_other_amount": "Na účtence je také :other. Špatně přečtená číslice?",
   "receipt_why_empty_tip": "Řádek se spropitným je prázdný, takže celková částka nemusí spropitné obsahovat.",
   "receipt_why_ambiguous_date": ":date může být také :other.",
   "receipt_why_tax_rate": ":rate z :net je :expected, ne :amount. Část účtenky možná není zdaněná.",

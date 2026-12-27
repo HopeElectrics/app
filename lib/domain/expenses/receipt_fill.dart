@@ -142,8 +142,10 @@ ReceiptFillResult fillExpenseFromReceipt({
     if (arithmetic.totalsMatch == false) {
       total = total.withCheck(ReceiptCheckReason.totalsDiffer);
     } else if (arithmetic.totalsMatch == true &&
-        total.reason == ReceiptCheckReason.largestAmount) {
-      // The sums vouch for a total found without a TOTAL line.
+        (total.reason == ReceiptCheckReason.largestAmount ||
+            total.reason == ReceiptCheckReason.otherAmount)) {
+      // The sums vouch for a total found without a TOTAL line, or for one with
+      // a larger amount beside it.
       total = ReceiptField(total.value, ReceiptConfidence.sure);
     }
   }

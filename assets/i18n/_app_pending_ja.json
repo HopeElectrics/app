@@ -3910,6 +3910,7 @@
   "task_lines_n_tasks": ":count 件のタスク",
   "receipt_why_totals_differ": "小計 :subtotal + 税 :tax は :sum で、:total ではありません。チップか、数字の読み違いでしょうか？",
   "receipt_why_largest_amount": "TOTAL の行がないため、下部付近で最も大きい金額を使っています。",
+  "receipt_why_other_amount": "レシートには :other もあります。数字の読み違いでしょうか？",
   "receipt_why_empty_tip": "チップの行が空欄のため、合計にチップが含まれていない可能性があります。",
   "receipt_why_ambiguous_date": ":date は :other とも読めます。",
   "receipt_why_tax_rate": ":net の :rate は :expected で、:amount ではありません。領収書の一部が非課税の可能性があります。",

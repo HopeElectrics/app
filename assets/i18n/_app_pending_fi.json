@@ -3827,6 +3827,7 @@
   "task_lines_n_tasks": ":count tehtävää",
   "receipt_why_totals_differ": "Välisumma :subtotal + vero :tax on :sum, ei :total. Juomaraha vai väärin luettu numero?",
   "receipt_why_largest_amount": "Ei YHTEENSÄ-riviä: tämä on suurin summa alaosassa.",
+  "receipt_why_other_amount": "Kuitissa on myös :other. Väärin luettu numero?",
   "receipt_why_empty_tip": "Juomarahan rivi on tyhjä, joten loppusumma ei ehkä sisällä juomarahaa.",
   "receipt_why_ambiguous_date": ":date voisi olla myös :other.",
   "receipt_why_tax_rate": ":rate summasta :net on :expected, ei :amount. Osa kuitista voi olla verotonta.",

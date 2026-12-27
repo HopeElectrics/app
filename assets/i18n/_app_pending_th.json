@@ -3918,6 +3918,7 @@
   "task_lines_n_tasks": ":count งาน",
   "receipt_why_totals_differ": "ยอดรวมย่อย :subtotal + ภาษี :tax เท่ากับ :sum ไม่ใช่ :total มีทิป หรืออ่านตัวเลขผิด?",
   "receipt_why_largest_amount": "ไม่มีบรรทัด TOTAL: นี่คือจำนวนเงินที่มากที่สุดใกล้ด้านล่าง",
+  "receipt_why_other_amount": "ใบเสร็จยังแสดง :other ด้วย อ่านตัวเลขผิดหรือไม่?",
   "receipt_why_empty_tip": "บรรทัดทิปว่างอยู่ ยอดรวมจึงอาจไม่รวมทิป",
   "receipt_why_ambiguous_date": ":date อาจเป็น :other ก็ได้",
   "receipt_why_tax_rate": ":rate ของ :net คือ :expected ไม่ใช่ :amount ใบเสร็จบางส่วนอาจไม่มีภาษี",

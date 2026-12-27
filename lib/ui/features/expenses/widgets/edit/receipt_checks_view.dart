@@ -69,6 +69,10 @@ String? receiptCheckReasonText(
       return context.tr('receipt_why_largest_amount');
     case ReceiptCheckReason.emptyTip:
       return context.tr('receipt_why_empty_tip');
+    case ReceiptCheckReason.otherAmount:
+      final other = scan.total?.alternative;
+      if (other == null) return null;
+      return context.tr('receipt_why_other_amount', {'other': m(other)});
     case ReceiptCheckReason.ambiguousDate:
       final date = scan.date;
       final other = date?.alternative;

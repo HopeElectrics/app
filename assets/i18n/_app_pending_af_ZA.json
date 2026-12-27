@@ -3836,6 +3836,7 @@
   "task_lines_n_tasks": ":count take",
   "receipt_why_totals_differ": "Subtotaal :subtotal + belasting :tax is :sum, nie :total nie. 'n Fooitjie, of 'n syfer wat verkeerd gelees is?",
   "receipt_why_largest_amount": "Geen TOTAAL-reël nie: dit is die grootste bedrag naby die onderkant.",
+  "receipt_why_other_amount": "Die kwitansie wys ook :other. 'n Syfer wat verkeerd gelees is?",
   "receipt_why_empty_tip": "Die fooitjie-reël is leeg, so die totaal sluit dalk nie 'n fooitjie in nie.",
   "receipt_why_ambiguous_date": ":date kan ook :other wees.",
   "receipt_why_tax_rate": ":rate van :net is :expected, nie :amount nie. Deel van die kwitansie is dalk onbelas.",

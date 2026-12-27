@@ -3896,6 +3896,7 @@
   "task_lines_n_tasks": ":count task-uri",
   "receipt_why_totals_differ": "Subtotal :subtotal + taxă :tax fac :sum, nu :total. Un bacșiș sau o cifră citită greșit?",
   "receipt_why_largest_amount": "Nu există un rând TOTAL: aceasta este cea mai mare sumă de lângă partea de jos.",
+  "receipt_why_other_amount": "Pe bon apare și :other. O cifră citită greșit?",
   "receipt_why_empty_tip": "Rândul pentru bacșiș este gol, deci totalul poate să nu includă bacșiș.",
   "receipt_why_ambiguous_date": ":date ar putea fi și :other.",
   "receipt_why_tax_rate": ":rate din :net înseamnă :expected, nu :amount. O parte din bon poate fi netaxată.",

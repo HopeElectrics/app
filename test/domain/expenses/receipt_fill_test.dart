@@ -383,18 +383,23 @@ void main() {
       expect(r.offeredTaxes.single.expected, Decimal.parse('0.84'));
     });
 
-    test('sums that agree make a guessed total sure', () {
-      final r = fill(
-        scanned(
-          total: '14.23',
-          subtotal: '13.10',
-          taxes: [salesTax],
-          totalReason: ReceiptCheckReason.largestAmount,
-        ),
-      );
-      expect(r.filled[ReceiptFillField.amount], ReceiptConfidence.sure);
-      expect(r.reasons, isNot(contains(ReceiptFillField.amount)));
-      expect(r.arithmetic?.totalsMatch, isTrue);
+    test('sums that agree make a guessed or doubted total sure', () {
+      for (final why in [
+        ReceiptCheckReason.largestAmount,
+        ReceiptCheckReason.otherAmount,
+      ]) {
+        final r = fill(
+          scanned(
+            total: '14.23',
+            subtotal: '13.10',
+            taxes: [salesTax],
+            totalReason: why,
+          ),
+        );
+        expect(r.filled[ReceiptFillField.amount], ReceiptConfidence.sure);
+        expect(r.reasons, isNot(contains(ReceiptFillField.amount)));
+        expect(r.arithmetic?.totalsMatch, isTrue);
+      }
     });
   });
 

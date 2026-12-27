@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": ":count 個任務",
   "receipt_why_totals_differ": "小計 :subtotal + 稅 :tax 為 :sum，而不是 :total。是小費，還是某個數字讀錯了？",
   "receipt_why_largest_amount": "沒有 TOTAL 行：這是底部附近最大的金額。",
+  "receipt_why_other_amount": "收據上還有 :other。是某個數字讀錯了嗎？",
   "receipt_why_empty_tip": "小費一行為空白，因此總計可能不含小費。",
   "receipt_why_ambiguous_date": ":date 也可能是 :other。",
   "receipt_why_tax_rate": ":net 的 :rate 是 :expected，而不是 :amount。收據的一部分可能未課稅。",

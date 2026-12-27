@@ -55,7 +55,7 @@ section and `receipt_read_banner.dart`.
   takes its rate back only if no rate was typed since, and the converted amount is recomputed
   from the amount the form holds now. The file's Read button comes back.
 - **Markers**: "From receipt" under each filled field, "From receipt — check" for a guess
-  (a fallback total, a total with an empty tip line, an ambiguous date, sums that don't add up),
+  (a fallback total, a total with an empty tip line or a larger amount beside it, an ambiguous date, sums that don't add up),
   with the reason on the line under it. A marker stays while the
   user is in the field and goes when they leave it changed — not on the first keystroke, which
   would shift the form under a finger. The amount and all three tax slots count as
@@ -87,7 +87,8 @@ yen receipt is checked to the yen, never to two places.
 What follows:
 
 - **The sums agree:** every printed tax fills, even one whose rate covers only some lines
-  (untaxed groceries), and a total found without a TOTAL line becomes sure.
+  (untaxed groceries), and a total found without a TOTAL line, or marked for a larger
+  amount beside it, becomes sure.
 - **The sums fail:** the total still fills — it is the labelled figure the user paid — marked
   "check" with the sums under it (`ReceiptCheckReason.totalsDiffer`). A tax that agrees with its
   own rate still fills: with a tip, the tax is right and only the total differs. A tax nothing
@@ -229,11 +230,33 @@ Rules worth knowing before changing one:
 
 - **Amounts** are read with the currency's `precision` (0 JPY, 3 KWD/BHD/OMR): the last `.`/`,`
   followed by exactly that many digits is the decimal point. `1.234` is 1234 at 2 and 1.234 at 3.
-  Space, NBSP and `'` grouping, refunds (`-` either side), zeros ignored.
+  No thousands start with a zero (`0,640` kg). Space, NBSP and `'` grouping, refunds (`-` either
+  side), zeros ignored. Some tills print `12,20` in one place and `12,200`, `15,000` in another: the
+  third decimal goes when two such amounts are there both ways and nothing uses the other separator
+  for decimals (`_withoutThirdDecimal`). Round ones are no evidence: `2.00 Café 2.000` is two coffees
+  at a thousand pesos.
 - **Total**: the last row with a total keyword (many languages) and no exclusion (SUBTOTAL, NET,
   TOTAL HT, excl., savings, discount, CHANGE, CASH, TIP…); an amount a row lower is taken only from
-  a row that is just a number. Fallback: the largest decimal amount in the lower 60 % that isn't
-  excluded — marked to check. An empty TIP line marks the total to check.
+  a row that is just a number, never one row of a VAT table or, under a larger total, of any table
+  (a net, its tax and their sum).
+  Fallback: the largest decimal amount in the lower 60 % that isn't excluded, or what the VAT table
+  comes to when that is cash and its change is printed — marked to check. An empty TIP line marks
+  the total to check. The last row that says total is not always the one that was paid:
+  - **A count** (`N. TOTAL DE ARTIGOS: 12`) is passed over; with an amount beside it
+    (`Totalt 3 varor 200 kr`) the row is the total.
+  - **A smaller total under a larger one is the amount due**: that is what a voucher, a discount and
+    a rounding leave. Only a plain TOTAL row a tenth of the one above or less is doubted, and not
+    when it is printed again below (a balance doesn't count), the difference is printed, or something
+    was taken off in between (`_takenOffWords`, a minus) and the larger one wasn't paid there too. The larger one stays when it was paid, when the VAT table makes it, or when the small
+    one names a card (`Total em Cartão 0,08`, a loyalty scheme's `Total 0,35`); else the small one is
+    taken, marked to check. Dropping a later total on less than this lost what was really due under
+    two vouchers, or a total printed without cents under `Total litres 52.30`.
+  - **Nothing agrees with it and more was paid** marks it to check, with that amount
+    (`ReceiptCheckReason.otherAmount`): `42.65` read as `2.65`. More on a row that is a card payment
+    and nothing else, or cash that another row says too (`_paidMore`); or a VAT table under it that
+    comes to more, with nothing taken off (`_taxedMore`). No other number counts: a time, a footer, a
+    balance or a receipt number can be anything. A second currency or a surcharge on the card is
+    marked, and may be.
 - **Date**: the company's order decides `03/04`; a €/£ receipt hints day-first on an `mdy`
   company; still ambiguous → check. Month names come from a small hand-held table (11 languages),
   not `intl`'s locale data; exact names and common abbreviations are checked before prefixes, so
@@ -247,7 +270,7 @@ Rules worth knowing before changing one:
   (`_taxesRow`).
 - **The VAT table** most European receipts end with is known by its arithmetic, not its headings
   (`_vatRows`): under a tax word, a row where the rate of one amount is another. Its closing `TOTAL
-  20,83 4,79` is the last TOTAL printed and not the receipt's (it was filled as the total on three of
+  32,00 7,36` is the last TOTAL printed and not the receipt's (it was filled as the total on three of
   fifteen real Portuguese receipts). What keeps it from doing harm:
   - **One account of the tax is used, never two.** A receipt can say it as a line per tax, as their
     sum (`Total Taxes`) and as the table, under different names and in halves (CGST 9% + SGST 9%, or

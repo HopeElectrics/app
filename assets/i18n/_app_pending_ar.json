@@ -3859,6 +3859,7 @@
   "task_lines_n_tasks": ":count مهام",
   "receipt_why_totals_differ": "المجموع الفرعي :subtotal + الضريبة :tax يساوي :sum، وليس :total. هل هناك بقشيش، أو رقم قُرئ بشكل خاطئ؟",
   "receipt_why_largest_amount": "لا يوجد سطر TOTAL: هذا أكبر مبلغ قرب الأسفل.",
+  "receipt_why_other_amount": "يظهر في الإيصال أيضًا :other. هل قُرئ رقم بشكل خاطئ؟",
   "receipt_why_empty_tip": "سطر البقشيش فارغ، لذا قد لا يشمل المجموع بقشيشًا.",
   "receipt_why_ambiguous_date": "قد يكون :date أيضًا :other.",
   "receipt_why_tax_rate": ":rate من :net يساوي :expected، وليس :amount. قد يكون جزء من الإيصال غير خاضع للضريبة.",

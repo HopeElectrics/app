@@ -3924,6 +3924,7 @@
   "task_lines_n_tasks": ":count کار",
   "receipt_why_totals_differ": "جمع جزء :subtotal + مالیات :tax برابر :sum است، نه :total. انعام، یا رقمی که اشتباه خوانده شده؟",
   "receipt_why_largest_amount": "سطر TOTAL وجود ندارد: این بزرگ‌ترین مبلغ نزدیک پایین است.",
+  "receipt_why_other_amount": "در رسید :other هم آمده است. رقمی اشتباه خوانده شده؟",
   "receipt_why_empty_tip": "سطر انعام خالی است، پس ممکن است جمع کل شامل انعام نباشد.",
   "receipt_why_ambiguous_date": ":date می‌تواند :other هم باشد.",
   "receipt_why_tax_rate": ":rate از :net برابر :expected است، نه :amount. ممکن است بخشی از رسید بدون مالیات باشد.",

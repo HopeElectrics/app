@@ -3786,6 +3786,7 @@
   "task_lines_n_tasks": ":count nhiệm vụ",
   "receipt_why_totals_differ": "Tạm tính :subtotal + thuế :tax là :sum, không phải :total. Có tiền boa, hay một chữ số bị đọc sai?",
   "receipt_why_largest_amount": "Không có dòng TỔNG: đây là số tiền lớn nhất gần cuối.",
+  "receipt_why_other_amount": "Biên lai còn có :other. Một chữ số bị đọc sai?",
   "receipt_why_empty_tip": "Dòng tiền boa để trống, nên tổng có thể không bao gồm tiền boa.",
   "receipt_why_ambiguous_date": ":date cũng có thể là :other.",
   "receipt_why_tax_rate": ":rate của :net là :expected, không phải :amount. Một phần biên lai có thể không chịu thuế.",

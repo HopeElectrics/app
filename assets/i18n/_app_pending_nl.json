@@ -3911,6 +3911,7 @@
   "task_lines_n_tasks": ":count taken",
   "receipt_why_totals_differ": "Subtotaal :subtotal + btw :tax is :sum, niet :total. Een fooi, of een verkeerd gelezen cijfer?",
   "receipt_why_largest_amount": "Geen TOTAAL-regel: dit is het grootste bedrag onderaan.",
+  "receipt_why_other_amount": "Op de bon staat ook :other. Een verkeerd gelezen cijfer?",
   "receipt_why_empty_tip": "De fooiregel is leeg, dus het totaal bevat mogelijk geen fooi.",
   "receipt_why_ambiguous_date": ":date kan ook :other zijn.",
   "receipt_why_tax_rate": ":rate van :net is :expected, niet :amount. Een deel van de bon is mogelijk onbelast.",

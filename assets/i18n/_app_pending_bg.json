@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": ":count задачи",
   "receipt_why_totals_differ": "Субтотал :subtotal + данък :tax е :sum, а не :total. Бакшиш или грешно прочетена цифра?",
   "receipt_why_largest_amount": "Няма ред ОБЩО: това е най-голямата сума близо до края.",
+  "receipt_why_other_amount": "На бележката има и :other. Грешно прочетена цифра?",
   "receipt_why_empty_tip": "Редът за бакшиш е празен, така че общата сума може да не включва бакшиш.",
   "receipt_why_ambiguous_date": ":date може да е и :other.",
   "receipt_why_tax_rate": ":rate от :net е :expected, а не :amount. Част от касовата бележка може да не е облагаема.",

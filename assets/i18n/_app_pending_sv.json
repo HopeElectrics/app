@@ -3894,6 +3894,7 @@
   "task_lines_n_tasks": ":count uppgifter",
   "receipt_why_totals_differ": "Delsumma :subtotal + moms :tax är :sum, inte :total. Dricks, eller en felläst siffra?",
   "receipt_why_largest_amount": "Ingen TOTALT-rad: detta är det största beloppet längst ner.",
+  "receipt_why_other_amount": "Kvittot visar också :other. En felläst siffra?",
   "receipt_why_empty_tip": "Dricksraden är tom, så totalen inkluderar kanske inte dricks.",
   "receipt_why_ambiguous_date": ":date kan också vara :other.",
   "receipt_why_tax_rate": ":rate av :net är :expected, inte :amount. En del av kvittot kan vara momsfri.",

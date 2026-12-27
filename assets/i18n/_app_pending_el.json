@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": ":count εργασίες",
   "receipt_why_totals_differ": "Μερικό σύνολο :subtotal + φόρος :tax κάνει :sum, όχι :total. Φιλοδώρημα ή λάθος ανάγνωση ψηφίου;",
   "receipt_why_largest_amount": "Δεν υπάρχει γραμμή ΣΥΝΟΛΟ: αυτό είναι το μεγαλύτερο ποσό κοντά στο κάτω μέρος.",
+  "receipt_why_other_amount": "Η απόδειξη δείχνει και :other. Λάθος ανάγνωση ψηφίου;",
   "receipt_why_empty_tip": "Η γραμμή φιλοδωρήματος είναι κενή, οπότε το σύνολο μπορεί να μην περιλαμβάνει φιλοδώρημα.",
   "receipt_why_ambiguous_date": "Η :date θα μπορούσε να είναι και :other.",
   "receipt_why_tax_rate": "Το :rate του :net είναι :expected, όχι :amount. Μέρος της απόδειξης μπορεί να μη φορολογείται.",

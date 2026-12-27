@@ -3865,6 +3865,7 @@
   "task_lines_n_tasks": ":count užd.",
   "receipt_why_totals_differ": "Tarpinė suma :subtotal + mokestis :tax yra :sum, o ne :total. Arbatpinigiai ar neteisingai nuskaitytas skaitmuo?",
   "receipt_why_largest_amount": "Nėra eilutės IŠ VISO: tai didžiausia suma apačioje.",
+  "receipt_why_other_amount": "Kvite taip pat yra :other. Neteisingai nuskaitytas skaitmuo?",
   "receipt_why_empty_tip": "Arbatpinigių eilutė tuščia, todėl bendra suma gali neapimti arbatpinigių.",
   "receipt_why_ambiguous_date": ":date taip pat gali būti :other.",
   "receipt_why_tax_rate": ":rate nuo :net yra :expected, o ne :amount. Dalis kvito gali būti neapmokestinta.",

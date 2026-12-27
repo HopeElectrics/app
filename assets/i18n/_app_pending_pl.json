@@ -3826,6 +3826,7 @@
   "task_lines_n_tasks": ":count zad.",
   "receipt_why_totals_differ": "Suma netto :subtotal + podatek :tax to :sum, a nie :total. Napiwek czy źle odczytana cyfra?",
   "receipt_why_largest_amount": "Brak wiersza RAZEM: to największa kwota w dolnej części.",
+  "receipt_why_other_amount": "Na paragonie jest też :other. Źle odczytana cyfra?",
   "receipt_why_empty_tip": "Wiersz napiwku jest pusty, więc suma może nie zawierać napiwku.",
   "receipt_why_ambiguous_date": ":date może też oznaczać :other.",
   "receipt_why_tax_rate": ":rate z :net to :expected, a nie :amount. Część paragonu może nie być opodatkowana.",

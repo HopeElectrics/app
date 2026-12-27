@@ -3826,6 +3826,7 @@
   "task_lines_n_tasks": ":count משימות",
   "receipt_why_totals_differ": "סכום ביניים :subtotal + מס :tax הם :sum, לא :total. טיפ, או ספרה שנקראה לא נכון?",
   "receipt_why_largest_amount": "אין שורת TOTAL: זה הסכום הגדול ביותר סמוך לתחתית.",
+  "receipt_why_other_amount": "בקבלה מופיע גם :other. ספרה שנקראה לא נכון?",
   "receipt_why_empty_tip": "שורת הטיפ ריקה, כך שייתכן שהסה\"כ לא כולל טיפ.",
   "receipt_why_ambiguous_date": ":date יכול להיות גם :other.",
   "receipt_why_tax_rate": ":rate מתוך :net הם :expected, לא :amount. ייתכן שחלק מהקבלה אינו חייב במס.",

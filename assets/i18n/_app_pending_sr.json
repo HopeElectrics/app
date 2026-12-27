@@ -3823,6 +3823,7 @@
   "task_lines_n_tasks": "Zadataka: :count",
   "receipt_why_totals_differ": "Osnovica :subtotal + porez :tax iznosi :sum, a ne :total. Napojnica ili pogrešno očitana cifra?",
   "receipt_why_largest_amount": "Nema reda UKUPNO: ovo je najveći iznos pri dnu.",
+  "receipt_why_other_amount": "Na računu piše i :other. Pogrešno očitana cifra?",
   "receipt_why_empty_tip": "Red za napojnicu je prazan, pa ukupan iznos možda ne uključuje napojnicu.",
   "receipt_why_ambiguous_date": ":date može biti i :other.",
   "receipt_why_tax_rate": ":rate od :net iznosi :expected, a ne :amount. Deo fiskalnog računa možda nije oporezovan.",

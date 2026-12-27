@@ -3917,6 +3917,7 @@
   "task_lines_n_tasks": ":count задачи",
   "receipt_why_totals_differ": "Меѓузбир :subtotal + данок :tax е :sum, а не :total. Бакшиш или погрешно прочитана цифра?",
   "receipt_why_largest_amount": "Нема ред ВКУПНО: ова е најголемиот износ при дното.",
+  "receipt_why_other_amount": "На сметката има и :other. Погрешно прочитана цифра?",
   "receipt_why_empty_tip": "Редот за бакшиш е празен, па вкупниот износ можеби не вклучува бакшиш.",
   "receipt_why_ambiguous_date": ":date може да биде и :other.",
   "receipt_why_tax_rate": ":rate од :net е :expected, а не :amount. Дел од сметката можеби не е оданочен.",

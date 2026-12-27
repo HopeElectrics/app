@@ -3910,6 +3910,7 @@
   "task_lines_n_tasks": "Opravila: :count",
   "receipt_why_totals_differ": "Vmesni seštevek :subtotal + davek :tax je :sum, ne :total. Napitnina ali napačno prebrana števka?",
   "receipt_why_largest_amount": "Ni vrstice SKUPAJ: to je največji znesek pri dnu.",
+  "receipt_why_other_amount": "Na računu je tudi :other. Napačno prebrana števka?",
   "receipt_why_empty_tip": "Vrstica za napitnino je prazna, zato skupni znesek morda ne vključuje napitnine.",
   "receipt_why_ambiguous_date": ":date je lahko tudi :other.",
   "receipt_why_tax_rate": ":rate od :net je :expected, ne :amount. Del potrdila morda ni obdavčen.",

@@ -43,6 +43,12 @@ enum ReceiptCheckReason {
   /// is the other reading.
   ambiguousDate,
 
+  /// Nothing else on the receipt agrees with the total, and a larger amount
+  /// ([ReceiptField.alternative]) was paid under it, is what the VAT table
+  /// comes to, or is a total ten times as large above it: a digit lost, or
+  /// another kind of total.
+  otherAmount,
+
   /// Subtotal + tax is not the total (`checkReceiptArithmetic`).
   totalsDiffer,
 
@@ -64,15 +70,17 @@ class ReceiptField<T> {
   /// Why it is [ReceiptConfidence.check]; null when sure.
   final ReceiptCheckReason? reason;
 
-  /// The other way the value reads, for [ReceiptCheckReason.ambiguousDate].
+  /// The other way the value reads, for [ReceiptCheckReason.ambiguousDate],
+  /// or the amount it was held against, for [ReceiptCheckReason.otherAmount].
   final T? alternative;
 
-  ReceiptField<T> withCheck(ReceiptCheckReason why) => ReceiptField(
-    value,
-    ReceiptConfidence.check,
-    reason: why,
-    alternative: alternative,
-  );
+  ReceiptField<T> withCheck(ReceiptCheckReason why, {T? alternative}) =>
+      ReceiptField(
+        value,
+        ReceiptConfidence.check,
+        reason: why,
+        alternative: alternative ?? this.alternative,
+      );
 }
 
 /// One tax line. Either half may be missing ("VAT 19%" with no amount, or a
@@ -201,6 +209,10 @@ List<_Amount> _amounts(String text, int precision) {
       // thousands group it would be anywhere else.
       digits = whole.replaceAll(',', '.');
       hasDecimals = true;
+    } else if (precision > 0 && RegExp(r'^0[.,]\d{3}$').hasMatch(whole)) {
+      // No thousands start with a zero: `0,006` is a balance, `0,640` a weight.
+      digits = whole.replaceAll(',', '.');
+      hasDecimals = true;
     } else {
       // `1,234` alone is a thousands group.
       whole = whole.replaceAll(RegExp(r'[^\d]'), '');
@@ -226,8 +238,11 @@ Decimal? _percent(String text) {
 
 /// The amounts of [row] that are money: not a percentage, not part of a
 /// date, a time or a phone number.
-List<_Amount> _moneyIn(ReceiptRow row, int precision) {
-  var text = row.text;
+List<_Amount> _moneyIn(ReceiptRow row, int precision) =>
+    _moneyInText(row.text, precision);
+
+List<_Amount> _moneyInText(String line, int precision) {
+  var text = line;
   // Blank out what only looks like a number.
   for (final p in [_percentPattern, ..._dateLike, _timeLike, _phoneLike]) {
     text = text.replaceAllMapped(p, (m) => ' ' * m.group(0)!.length);
@@ -383,6 +398,42 @@ const _notTotalWords = [
   'balance 0',
   'previous balance',
 ];
+
+/// `N. TOTAL DE ARTIGOS: 12` counts what was bought. A row with an amount
+/// beside the count (`Totalt 3 varor 200 kr`) is the total all the same.
+const _countWords = [
+  'artigos',
+  'articulos',
+  'articoli',
+  'itens',
+  'pecas',
+  'unidades',
+  'aantal',
+  'antal',
+  'varer',
+  'varor',
+  'pcs',
+];
+
+final _countBefore = RegExp(
+  '(?<![\\d.,])\\d+(?:[.,]0{1,2})?\\s*(?:${_countWords.join('|')})(?![a-z])',
+);
+final _countAfter = RegExp(
+  '(?:${_countWords.join('|')})\\W{0,3}\\d+(?:[.,]\\d{1,2})?(?![\\d.,])',
+);
+
+/// `245 kr`, `€ 45`: money, whatever the row counts.
+final _besideCurrency = RegExp(
+  r'\d\s*(?:kr\b|\p{Sc})|(?:\bkr\.?|\p{Sc})\s*\d',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// [folded] without the number that counts: `3 varor`, `3.00 unidades`,
+/// `artigos: 14`.
+String _withoutCount(String folded) => folded.contains(_countBefore)
+    ? folded.replaceFirst(_countBefore, ' ')
+    : folded.replaceFirst(_countAfter, ' ');
 
 /// The amount before tax.
 const _subtotalWords = [
@@ -1081,11 +1132,14 @@ String? _receiptNumberIn(List<ReceiptRow> rows) {
 
 // ── VAT table ────────────────────────────────────────────────────────────
 
-/// A row of the VAT table most European receipts end with (`23,00% | 20,83 |
-/// 4,79 | 25,62`: the rate, what it was charged on, the tax, and sometimes
+/// A row of the VAT table most European receipts end with (`23,00% | 32,00 |
+/// 7,36 | 39,36`: the rate, what it was charged on, the tax, and sometimes
 /// both together).
 class _VatRow {
-  const _VatRow(this.name, this.rate, this.base, this.tax);
+  const _VatRow(this.at, this.name, this.rate, this.base, this.tax);
+
+  /// Its row's place on the receipt.
+  final int at;
   final String name;
   final Decimal rate;
   final Decimal base;
@@ -1116,8 +1170,8 @@ const _otherRateWords = [
 /// Plenty else on a receipt is a rate of an amount: an invoice line with its
 /// VAT, a surcharge, a discount, a tip. So a row that says anything but a
 /// short code (`A`, `(I3)`), a currency or `Total` has to name the tax itself.
-/// A rate printed without `%` (`23.00 | 10,73 | 2,47 | 13,20`) needs base +
-/// tax on the row as well. Two rates on a row (`2.5% 0.50 | 2.5% 0.50`) are two
+/// A rate printed without `%` (`23.00 | 20,00 | 4,60 | 24,60`, in whichever
+/// column) needs base + tax on the row as well. Two rates on a row (`2.5% 0.50 | 2.5% 0.50`) are two
 /// taxes, and one of them alone would be half.
 List<_VatRow> _vatRows(List<ReceiptRow> rows, int precision) {
   final unit = Decimal.parse('1e-$precision');
@@ -1147,65 +1201,136 @@ List<_VatRow> _vatRows(List<ReceiptRow> rows, int precision) {
     if (word == null && _letter.hasMatch(says)) continue;
 
     final money = [
-      for (final a in _moneyIn(row, precision))
+      for (final a in _moneyInText(
+        row.text.replaceAllMapped(_cutDecimals, (m) => m.group(1)!),
+        precision,
+      ))
         if (a.value > Decimal.zero && (a.hasDecimals || precision == 0))
           a.value,
     ];
     final percent = _percent(row.text);
     if (percent == null && word != null) continue;
-    final rate = percent ?? money.firstOrNull;
-    if (rate == null || rate <= Decimal.zero || rate > Decimal.fromInt(40)) {
-      continue;
-    }
-    final amounts = percent == null ? money.skip(1).toList() : money;
+    Decimal? rate;
     (Decimal, Decimal)? found;
-    var foundGross = false;
-    var foundOff = unit;
-    for (final base in amounts) {
-      for (final tax in amounts) {
-        if (tax >= base) continue;
-        final due = (base * rate / Decimal.fromInt(100)).toDecimal(
-          scaleOnInfinitePrecision: precision + 2,
-        );
-        final off = (due - tax).abs();
-        if (off > unit) continue;
-        // `2.6% | 15.00 | 14.62 | 0.38`: at a low rate the tax is as near to
-        // 2.6% of the gross. The three that add up name the base.
-        final gross = amounts.contains(base + tax);
-        if (found != null &&
-            (foundGross && !gross || foundGross == gross && off >= foundOff)) {
-          continue;
-        }
-        found = (base, tax);
-        foundGross = gross;
-        foundOff = off;
-      }
+    for (final (at, r) in (percent == null ? money : [percent]).indexed) {
+      if (r <= Decimal.zero || r > Decimal.fromInt(40)) continue;
+      // Past the first column a price could pass for one: `11.10 | 5.55`.
+      if (at > 0 && !(r * Decimal.fromInt(2)).isInteger) continue;
+      final amounts = percent == null ? ([...money]..removeAt(at)) : money;
+      final (pair, gross) = _baseAndTax(amounts, r, precision);
+      if (pair == null || percent == null && !gross) continue;
+      rate = r;
+      found = pair;
+      break;
     }
-    if (found == null || percent == null && !foundGross) continue;
+    if (found == null) continue;
     // A customer copy in the same photo prints the table again, word for word;
     // the same row twice running is two taxes at one rate.
     if (!seen.add(row.folded) && row.folded != rows[i - 1].folded) continue;
     (found.$2 < least ? small : out).add(
-      _VatRow(heading, rate, found.$1, found.$2),
+      _VatRow(i, heading, rate!, found.$1, found.$2),
     );
   }
   if (out.isNotEmpty) out.addAll(small);
   return out;
 }
 
+/// The two of [amounts] of which one is [rate] of the other, and whether
+/// their sum is printed too.
+((Decimal, Decimal)?, bool) _baseAndTax(
+  List<Decimal> amounts,
+  Decimal rate,
+  int precision,
+) {
+  final unit = Decimal.parse('1e-$precision');
+  (Decimal, Decimal)? found;
+  var foundGross = false;
+  var foundOff = unit;
+  for (final base in amounts) {
+    for (final tax in amounts) {
+      if (tax >= base) continue;
+      final due = (base * rate / Decimal.fromInt(100)).toDecimal(
+        scaleOnInfinitePrecision: precision + 2,
+      );
+      final off = (due - tax).abs();
+      if (off > unit) continue;
+      // `2.6% | 15.00 | 14.62 | 0.38`: at a low rate the tax is as near to
+      // 2.6% of the gross. The three that add up name the base.
+      final gross = amounts.contains(base + tax);
+      if (found != null &&
+          (foundGross && !gross || foundGross == gross && off >= foundOff)) {
+        continue;
+      }
+      found = (base, tax);
+      foundGross = gross;
+      foundOff = off;
+    }
+  }
+  return (found, foundGross);
+}
+
+/// `6 ,00`: one number, read in two pieces. The table's arithmetic has to hold
+/// with it whole.
+final _cutDecimals = RegExp(r'(?<=\d)\s+([.,]\d{2})(?!\d)');
+
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _codeOrTotal = RegExp(
-  r'(?<!\p{L})(?:total|eur|chf|gbp|(?<!\d)(?!x)\p{L}\d{0,2})(?!\p{L})',
+  r'(?<!\p{L})(?:total|imp|eur|chf|gbp|(?<!\d)(?!x)\p{L}\d{0,2})(?!\p{L})',
   caseSensitive: false,
   unicode: true,
 );
+
+/// An amount with two decimals (`12,20`, never a rate) or three (`12,200`).
+final _twoDecimals = RegExp(r'(?<![\d.,])(\d+)([.,])(\d{2})(?![\d.,]|\s?%)');
+final _threeDecimals = RegExp(r'(?<![\d.,])(\d{1,3})([.,])(\d{2})0(?![\d.,])');
+
+/// [rows], with a till's third decimal taken off: some print `12,20` in one
+/// place and `12,200`, `15,000` in another, and a total of fifteen became fifteen
+/// thousand. Only when it is plain: two such amounts are there both ways, and
+/// nothing is written with the other separator for its decimals. Round ones
+/// don't count: `2.00 Café 2.000` is two coffees at a thousand pesos each.
+List<ReceiptRow> _withoutThirdDecimal(List<ReceiptRow> rows) {
+  final short = <String>{};
+  final separators = <String>{};
+  for (final row in rows) {
+    for (final m in _twoDecimals.allMatches(row.text)) {
+      short.add(m.group(0)!);
+      separators.add(m.group(2)!);
+    }
+  }
+  if (separators.length != 1) return rows;
+  String cut(Match m) => '${m.group(1)}${m.group(2)}${m.group(3)}';
+  final twice = {
+    for (final row in rows)
+      for (final m in _threeDecimals.allMatches(row.text))
+        if (m.group(3) != '00' && short.contains(cut(m))) cut(m),
+  };
+  if (twice.length < 2) return rows;
+  return [
+    for (final row in rows)
+      ReceiptRow([
+        for (final f in row.fragments)
+          OcrFragment(
+            f.text.replaceAllMapped(
+              _threeDecimals,
+              (m) => m.group(2) == separators.single ? cut(m) : m.group(0)!,
+            ),
+            f.left,
+            f.top,
+            f.width,
+            f.height,
+          ),
+      ]),
+  ];
+}
 
 // ── Parse ────────────────────────────────────────────────────────────────
 
 /// What [rows] say a receipt was for. Never throws; a field the rules can't
 /// find is null.
-ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
-  if (rows.isEmpty) return const ReceiptScan();
+ReceiptScan parseReceiptRows(List<ReceiptRow> read, ReceiptParseContext ctx) {
+  if (read.isEmpty) return const ReceiptScan();
+  var rows = read;
   final currencyCode = _currencyIn(rows, ctx);
   final currency = currencyCode == null
       ? ctx.companyCurrency
@@ -1216,8 +1341,10 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
   final precision = currency?.precision ?? 2;
   final dayFirstHint = currencyCode == 'EUR' || currencyCode == 'GBP';
 
+  if (precision == 2) rows = _withoutThirdDecimal(rows);
   final unit = Decimal.parse('1e-$precision');
   final vat = _vatRows(rows, precision);
+  final vatAt = {for (final r in vat) r.at};
   final vatSlack = unit * Decimal.fromInt(math.max(vat.length, 1));
   Decimal sumOf(Iterable<Decimal> values) =>
       values.fold(Decimal.zero, (sum, v) => sum + v);
@@ -1227,11 +1354,15 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     if (vat.isNotEmpty) sumOf(vat.map((r) => r.base)),
     if (vat.isNotEmpty) sumOf(vat.map((r) => r.base).toSet()),
   };
+  bool isVatGross(Decimal v) =>
+      vatBases.any((base) => (base + vatTax - v).abs() <= vatSlack);
 
   // Total: the last TOTAL-like row with an amount.
   ReceiptField<Decimal>? total;
   var totalHasDecimals = false;
   int? totalRow;
+  // A total ten times the last one above it, with nothing to say why.
+  Decimal? unexplained;
   var tipWithoutAmount = false;
   for (var i = 0; i < rows.length; i++) {
     final row = rows[i];
@@ -1255,15 +1386,37 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
         r'\p{L}{2,}',
         unicode: true,
       ).hasMatch(next.text.replaceAll(RegExp(r'\b[A-Z]{3}\b'), ''));
-      if (!hasLetters) money = _moneyIn(next, precision);
+      // A net, its tax and their sum under a larger total are a table's, below
+      // its `Base | IVA | Total`, and one row of a VAT table is not the whole.
+      final under = _moneyIn(next, precision);
+      final end = under.lastOrNull?.value;
+      final table =
+          end != null &&
+          (vatAt.contains(i + 1) && !isVatGross(end) ||
+              total != null && end < total.value && _isTaxed(under));
+      if (!hasLetters && !table) money = under;
     }
     final positive = money.where((a) => a.value > Decimal.zero).toList();
     if (positive.isEmpty) continue;
-    final value = positive.last.value;
+    var last = positive.last;
+    if (_hasWord(f, _countWords)) {
+      final beside = _moneyInText(
+        _withoutCount(f),
+        precision,
+      ).where((a) => a.value > Decimal.zero).lastOrNull;
+      if (beside == null &&
+          !last.hasDecimals &&
+          !_besideCurrency.hasMatch(row.text) &&
+          last.value < Decimal.fromInt(1000)) {
+        continue;
+      }
+      last = beside ?? last;
+    }
+    final value = last.value;
     // `GST INCL. IN TOTAL 3.85` under `TOTAL 42.30` is the tax in the total,
     // not a new total.
     if (taxRow && total != null && value < total.value) continue;
-    // `TOTAL 20,83 4,79` closing the VAT table: what it was charged on and
+    // `TOTAL 32,00 7,36` closing the VAT table: what it was charged on and
     // the tax, under columns of their own. Both, or it is some other total;
     // or the tax beside more than the taxed part (a 0% row), when a larger
     // total was printed above.
@@ -1279,14 +1432,54 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
                 positive.any((a) => vatBases.every((b) => a.value > b)))) {
       continue;
     }
+    // Not every later total is the one that was paid. A loyalty card has its
+    // own (`Total 0,35`), and so has what is saved on it (`Total em Cartão
+    // 0,006`). Only one that is far smaller is doubted, and never the amount
+    // due, one printed again below, or one with the difference printed, whole
+    // or in parts (two vouchers).
+    Decimal? larger;
+    if (total != null &&
+        value * Decimal.ten <= total.value &&
+        !_hasWord(f, _strongTotalWords) &&
+        !_prints(rows, total.value - value, precision) &&
+        !_prints(
+          rows.skip(i + 1).where((r) => !_hasWord(r.folded, _notPaidWords)),
+          value,
+          precision,
+        )) {
+      final between = rows.getRange(totalRow! + 1, i);
+      final off = sumOf([
+        for (final r in between)
+          for (final a in _moneyIn(r, precision)) a.value.abs(),
+      ]);
+      // Or with something taken off in between, unless the larger one was paid
+      // there all the same.
+      final less = between.any(
+        (r) =>
+            _hasWord(r.folded, _takenOffWords) ||
+            _moneyIn(r, precision).any((a) => a.value < Decimal.zero),
+      );
+      if (off != total.value - value &&
+          (!less || _prints(between, total.value, precision))) {
+        if (_hasWord(f, _paidByCardWords) ||
+            isVatGross(total.value) ||
+            _paidIn(between, total.value, precision)) {
+          continue;
+        }
+        // `2 Art. TOTAL DE 75` is a misread amount, not one of 75.
+        if (totalHasDecimals || !last.hasDecimals) larger = total.value;
+      }
+    }
+    unexplained = larger;
     total = ReceiptField(value, ReceiptConfidence.sure);
-    totalHasDecimals = positive.last.hasDecimals;
+    totalHasDecimals = last.hasDecimals;
     totalRow = i;
   }
   if (total == null) {
     // The largest decimal amount in the lower part that isn't change, cash,
     // a discount or a tip — a guess.
     Decimal? best;
+    var isCash = false;
     final from = (rows.length * 0.4).floor();
     for (final row in rows.skip(from)) {
       if (_hasWord(row.folded, _notTotalWords)) continue;
@@ -1294,7 +1487,24 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
       for (final a in _moneyIn(row, precision)) {
         if (!a.hasDecimals && precision > 0) continue;
         if (a.value <= Decimal.zero) continue;
-        if (best == null || a.value > best) best = a.value;
+        if (best == null || a.value > best) {
+          best = a.value;
+          isCash = _hasWord(row.folded, _cashWords);
+        }
+      }
+    }
+    // The largest is the cash: what the VAT table comes to is the total when
+    // the change is printed.
+    if (best != null && isCash && vat.isNotEmpty) {
+      for (final gross in vatBases.map((base) => base + vatTax)) {
+        final change = best! - gross;
+        if (change > Decimal.zero &&
+            rows.any(
+              (row) =>
+                  _moneyIn(row, precision).any((a) => a.value.abs() == change),
+            )) {
+          best = gross;
+        }
       }
     }
     if (best != null) {
@@ -1310,6 +1520,37 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     total = total.reason == ReceiptCheckReason.largestAmount
         ? total
         : total.withCheck(ReceiptCheckReason.emptyTip);
+  }
+
+  if (total != null &&
+      totalRow != null &&
+      total.reason == null &&
+      !isVatGross(total.value)) {
+    final other =
+        unexplained ??
+        _paidMore(
+          rows,
+          totalRow,
+          total.value,
+          precision,
+          hasCents: totalHasDecimals,
+        ) ??
+        _taxedMore(
+          rows,
+          totalRow,
+          total.value,
+          // Above the total they can be the lines of an invoice.
+          vat.isEmpty || vat.first.at < totalRow
+              ? null
+              : vatBases.last + vatTax,
+          precision,
+        );
+    if (other != null) {
+      total = total.withCheck(
+        ReceiptCheckReason.otherAmount,
+        alternative: other,
+      );
+    }
   }
 
   // Subtotal: the last SUBTOTAL / NET row above the total with an amount
@@ -1384,7 +1625,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
               : rate == null && t.amount == amount),
     );
     if (same >= 0) {
-      // `SUBTOTAL IVA 23,00% 28,95` under `IVA 23,00% 5,42` is the total
+      // `SUBTOTAL IVA 23,00% 39,36` under `IVA 23,00% 7,36` is the total
       // again, and says nothing about the tax.
       if (amount != null) taxes[same] = tax;
     } else {
@@ -1510,6 +1751,242 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     currencyCode: reportedCurrency,
     receiptNumber: _receiptNumberIn(rows),
   );
+}
+
+/// Cash handed over, which is often more than was due.
+const _cashWords = [
+  'cash',
+  'bar',
+  'bargeld',
+  'especes',
+  'efectivo',
+  'contanti',
+  'contante',
+  'contant',
+  'dinheiro',
+  'numerario',
+  'kontant',
+  'kontanter',
+  'kateinen',
+  'hotovost',
+  'gotowka',
+];
+
+/// What was handed over, by cash or not.
+const _handedOverWords = [
+  ..._cashWords,
+  'tendered',
+  'tender',
+  'given',
+  'paid',
+  'gegeben',
+  'bezahlt',
+  'betaald',
+  'entregue',
+  'entregou',
+  'entregado',
+];
+
+const _paidByCardWords = [
+  'card',
+  'visa',
+  'mastercard',
+  'maestro',
+  'amex',
+  'karte',
+  'kartenzahlung',
+  'girocard',
+  'ec',
+  'carte',
+  'cb',
+  'tarjeta',
+  'carta',
+  'bancomat',
+  'cartao',
+  'multibanco',
+  'mb',
+  'pin',
+  'kort',
+  'kortti',
+];
+
+/// What a card row can hold that was not paid: a tip, a balance, a limit, a
+/// prize.
+const _notPaidWords = [
+  ..._tipWords,
+  'gift',
+  'fidelite',
+  'fedelta',
+  'savings',
+  'balance',
+  'saldo',
+  'solde',
+  'guthaben',
+  'limit',
+  'limite',
+  'points',
+  'pontos',
+  'puntos',
+  'punti',
+  'punkte',
+];
+
+/// Whether [amounts] end in a net, a tax of at most 28% of it and their sum, or
+/// are so many that a slanted photo ran a table's rows together.
+bool _isTaxed(List<_Amount> amounts) {
+  if (amounts.length < 3) return false;
+  if (amounts.length > 4) return true;
+  final [net, tax, gross] = [
+    for (final a in amounts.skip(amounts.length - 3)) a.value,
+  ];
+  return net + tax == gross &&
+      tax * Decimal.fromInt(100) <= net * Decimal.fromInt(28);
+}
+
+/// Whether [amount] is printed anywhere on [rows], as a minus too.
+bool _prints(Iterable<ReceiptRow> rows, Decimal amount, int precision) =>
+    rows.any((r) => _moneyIn(r, precision).any((a) => a.value.abs() == amount));
+
+/// Whether [rows] say [amount] was paid: the amount again, or cash and its
+/// change.
+bool _paidIn(Iterable<ReceiptRow> rows, Decimal amount, int precision) {
+  final all = {
+    for (final r in rows)
+      for (final a in _moneyIn(r, precision)) a.value.abs(),
+  };
+  return all.contains(amount) || all.any((a) => all.contains(a - amount));
+}
+
+final _word = RegExp(r'[a-z]{2,}');
+
+/// `CARTÃO`, `Visa Débito 42,65 EUR`: a card and at most one word more. A
+/// sentence that has one (`Contactless card up to 100.00`) is no payment, nor
+/// is a row with a date.
+bool _isCardPayment(ReceiptRow row) =>
+    _hasWord(row.folded, _paidByCardWords) &&
+    !_hasWord(row.folded, _notPaidWords) &&
+    !_dateLike.any((d) => d.hasMatch(row.text)) &&
+    _word
+            .allMatches(row.folded)
+            .where((m) => !_paidByCardWords.contains(m.group(0)))
+            .where((m) => !_codeOrTotal.hasMatch(m.group(0)!))
+            .length <=
+        1;
+
+/// Whether [row] ends in an amount, a currency after it or not.
+final _endsInAmount = RegExp(
+  r'\d[.,]\d{2,3}\s*(?:\p{L}{3}|kr|\p{Sc})?\W*$',
+  unicode: true,
+);
+bool _amountEnds(ReceiptRow row) => _endsInAmount.hasMatch(row.text);
+
+/// What was paid under the total at [at], when it is more than [total] and
+/// nothing says [total] again: not another row, nor a payment less its change
+/// or its tip. Only a payment counts, since a time, a balance or a footer can
+/// be any number: one by card, or cash that another row says too.
+Decimal? _paidMore(
+  List<ReceiptRow> rows,
+  int at,
+  Decimal total,
+  int precision, {
+  required bool hasCents,
+}) {
+  List<Decimal> centsIn(ReceiptRow row) => [
+    for (final a in _moneyIn(row, precision))
+      if (a.hasDecimals) a.value.abs(),
+  ];
+  final below = rows.skip(at + 1).map((r) => (r, centsIn(r))).toList();
+  for (final (i, row) in rows.indexed) {
+    if (i == at) continue;
+    // `Itens: 4` says nothing for a total of 4,00.
+    if (_moneyIn(
+      row,
+      precision,
+    ).any((a) => a.value.abs() == total && (a.hasDecimals || !hasCents))) {
+      return null;
+    }
+  }
+  final all = [for (final (_, amounts) in below) ...amounts];
+  // Cash is rounded, to 0.05 or to a whole krone, so its change can be off.
+  final rounding = Decimal.parse('0.5');
+  bool leaves(Decimal rest) => all.any((a) => (a - rest).abs() <= rounding);
+  for (final (i, (row, amounts)) in below.indexed) {
+    if (_hasWord(row.folded, _notPaidWords)) continue;
+    // `42.65 EUR` over `CARTÃO`: the label on a row of its own.
+    final next = below.elementAtOrNull(i + 1);
+    final split =
+        amounts.length == 1 &&
+        next != null &&
+        next.$2.isEmpty &&
+        !_letter.hasMatch(row.text.replaceAll(_codeOrTotal, '')) &&
+        _isCardPayment(next.$1);
+    final byCard = split || _isCardPayment(row) && _amountEnds(row);
+    if (!byCard && !_hasWord(row.folded, _handedOverWords)) continue;
+    for (final paid in amounts) {
+      if (paid <= total || leaves(paid - total)) continue;
+      final again = below.any(
+        (other) =>
+            other.$1 != row &&
+            !_hasWord(other.$1.folded, _handedOverWords) &&
+            other.$2.contains(paid),
+      );
+      if (byCard || again) return paid;
+    }
+  }
+  return null;
+}
+
+/// What says that less was due than was bought.
+const _takenOffWords = [
+  ..._otherRateWords,
+  'voucher',
+  'coupon',
+  'gift',
+  'gutschein',
+  'anzahlung',
+  'leergut',
+  'bon',
+  'cheque',
+  'ticket',
+  'acompte',
+  'avoir',
+  'vale',
+  'cupao',
+  'cupon',
+  'sinal',
+  'anticipo',
+  'buono',
+  'buoni',
+  'acconto',
+  'deposit',
+  'payment',
+  'prepaid',
+  'refund',
+  'tegoed',
+  'presentkort',
+  'gavekort',
+];
+
+/// What the VAT table comes to ([gross]), when it is more than [total] and
+/// nothing says what came off: no total of that much above, no discount or
+/// voucher, no difference printed, and more than a cash rounding.
+Decimal? _taxedMore(
+  List<ReceiptRow> rows,
+  int at,
+  Decimal total,
+  Decimal? gross,
+  int precision,
+) {
+  if (gross == null || gross - total < Decimal.one) return null;
+  if (_prints(rows.take(at), gross, precision)) return null;
+  if (_prints(rows, gross - total, precision)) return null;
+  for (final row in rows) {
+    if (_hasWord(row.folded, _takenOffWords)) return null;
+    if (_moneyIn(row, precision).any((a) => a.value < Decimal.zero)) {
+      return null;
+    }
+  }
+  return gross;
 }
 
 /// [parseReceiptRows] over raw engine fragments.

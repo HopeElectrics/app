@@ -3913,6 +3913,7 @@
   "task_lines_n_tasks": ":count tasks",
   "receipt_why_totals_differ": "Subtotal :subtotal + tax :tax is :sum, not :total. A tip, or a misread digit?",
   "receipt_why_largest_amount": "No TOTAL line: this is the largest amount near the bottom.",
+  "receipt_why_other_amount": "The receipt also shows :other. A misread digit?",
   "receipt_why_empty_tip": "The tip line is blank, so the total may not include a tip.",
   "receipt_why_ambiguous_date": ":date could also be :other.",
   "receipt_why_tax_rate": ":rate of :net is :expected, not :amount. Part of the receipt may be untaxed.",

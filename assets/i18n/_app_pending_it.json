@@ -3911,6 +3911,7 @@
   "task_lines_n_tasks": ":count attività",
   "receipt_why_totals_differ": "Subtotale :subtotal + imposta :tax fa :sum, non :total. Una mancia, o una cifra letta male?",
   "receipt_why_largest_amount": "Nessuna riga TOTALE: questo è l'importo più alto verso il fondo.",
+  "receipt_why_other_amount": "Lo scontrino riporta anche :other. Una cifra letta male?",
   "receipt_why_empty_tip": "La riga della mancia è vuota, quindi il totale potrebbe non includere una mancia.",
   "receipt_why_ambiguous_date": ":date potrebbe anche essere :other.",
   "receipt_why_tax_rate": "Il :rate di :net fa :expected, non :amount. Parte della ricevuta potrebbe non essere tassata.",

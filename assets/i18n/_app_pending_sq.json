@@ -3918,6 +3918,7 @@
   "task_lines_n_tasks": ":count detyra",
   "receipt_why_totals_differ": "Nëntotali :subtotal + taksa :tax bëjnë :sum, jo :total. Një bakshish, apo një shifër e lexuar gabim?",
   "receipt_why_largest_amount": "Nuk ka rresht TOTAL: kjo është shuma më e madhe pranë fundit.",
+  "receipt_why_other_amount": "Fatura tregon edhe :other. Një shifër e lexuar gabim?",
   "receipt_why_empty_tip": "Rreshti i bakshishit është bosh, prandaj totali mund të mos përfshijë bakshish.",
   "receipt_why_ambiguous_date": ":date mund të jetë edhe :other.",
   "receipt_why_tax_rate": ":rate e :net është :expected, jo :amount. Një pjesë e kuponit mund të jetë e pataksuar.",

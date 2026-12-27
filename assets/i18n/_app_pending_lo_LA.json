@@ -3910,6 +3910,7 @@
   "task_lines_n_tasks": ":count ວຽກ",
   "receipt_why_totals_differ": "ຈຳນວນຍ່ອຍ :subtotal + ພາສີ :tax ເທົ່າກັບ :sum, ບໍ່ແມ່ນ :total. ມີທິບ, ຫຼື ອ່ານຕົວເລກຜິດ?",
   "receipt_why_largest_amount": "ບໍ່ມີແຖວ TOTAL: ນີ້ແມ່ນຈຳນວນເງິນທີ່ໃຫຍ່ທີ່ສຸດໃກ້ທາງລຸ່ມ.",
+  "receipt_why_other_amount": "ໃບບິນຍັງສະແດງ :other ນຳ. ອ່ານຕົວເລກຜິດ?",
   "receipt_why_empty_tip": "ແຖວທິບຫວ່າງເປົ່າ, ສະນັ້ນຍອດລວມອາດບໍ່ລວມທິບ.",
   "receipt_why_ambiguous_date": ":date ອາດເປັນ :other ກໍໄດ້.",
   "receipt_why_tax_rate": ":rate ຂອງ :net ແມ່ນ :expected, ບໍ່ແມ່ນ :amount. ບາງສ່ວນຂອງໃບຮັບເງິນອາດບໍ່ມີພາສີ.",

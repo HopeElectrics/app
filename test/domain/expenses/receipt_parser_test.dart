@@ -208,6 +208,514 @@ void main() {
       );
     });
 
+    test('a rate with no % is found in whichever column it is', () {
+      final s = read([
+        'Loja Exemplo',
+        'Total a pagar | 24,60',
+        'Base | Taxa | Valor IVA | Valor total',
+        '20,00 | 23,00 | 4,60 | 24,60',
+      ]);
+      expect(taxesOf(s), [
+        ['IVA', '23', '4.6'],
+      ]);
+    });
+
+    test('a price is no rate', () {
+      expect(
+        taxesOf(
+          read([
+            'TAX INVOICE',
+            'Desk | 5.00 | 11.10 | 5.55 | 55.50 | 49.95',
+            '5.00 | 11.10 | 5.55 | 55.50 | 49.95',
+            'Total | 49.95',
+          ]),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a rate read in two pieces is one, and IMP is the tax', () {
+      final s = read([
+        'Loja Exemplo',
+        'TOTAL | 230,60',
+        'Taxa | Base | IVA | Total',
+        '6 | ,00 | 100,00 | 6,00 | 106,00',
+        '(C) IMP 23,00% | 101,30 | 23,30 | 124,60',
+      ]);
+      expect(taxesOf(s), [
+        ['IVA', '6', '6'],
+        ['IVA', '23', '23.3'],
+      ]);
+      expect(checkReceiptArithmetic(s).totalsMatch, isTrue);
+    });
+
+    group('the total that was paid', () {
+      void total(
+        List<String> lines,
+        String value, {
+        ReceiptCheckReason? why,
+        String? other,
+        String company = 'EUR',
+      }) {
+        final t = read(['Loja Exemplo', ...lines], company: company).total;
+        expect(t?.value, Decimal.parse(value), reason: '$lines');
+        expect(t?.reason, why, reason: '$lines');
+        expect(
+          t?.alternative,
+          other == null ? null : Decimal.parse(other),
+          reason: '$lines',
+        );
+      }
+
+      test('is not how many articles there are', () {
+        total(['TOTAL | 23,40', 'N. TOTAL DE ARTIGOS: | 12'], '23.4');
+        total(['TOTAL 12 ARTIGOS | 23,40'], '23.4');
+        total(
+          ['Cafe | 3,40', 'N. TOTAL DE ARTIGOS: | 12'],
+          '3.4',
+          why: ReceiptCheckReason.largestAmount,
+        );
+        // A misread amount with no cents is no larger total.
+        total(['2 Art. TOTAL DE | 75', 'TOTAL | 6,40'], '6.4');
+      });
+
+      test('is not what is saved on a card', () {
+        total(['TOTAL | 19,50', 'Total em Cartao | 0,006'], '19.5');
+        total(['TOTAL | 23,40', 'Total em Cartao | 0,08'], '23.4');
+        total([
+          'TOTAL | 23,40',
+          'Visa | 23,40',
+          'Saldo do cartao',
+          'Ganho hoje | 0,40',
+          'Total | 0,40',
+        ], '23.4');
+        total([
+          'Total a pagar | 24,60',
+          'IVA 23% | 20,00 | 4,60',
+          'Ganho hoje | 0,40',
+          'Total | 0,40',
+        ], '24.6');
+      });
+
+      test('is the smaller one when what lies between them is printed', () {
+        total([
+          'Total | 40,00',
+          'Vale | -10,00',
+          'Total | 30,00',
+          'MB | 30,00',
+        ], '30');
+        total(['Total | 40,00', 'Desconto | 5,00', 'Total | 35,00'], '35');
+      });
+
+      test('is to check when nothing says why a later one is smaller', () {
+        total(
+          ['Total | 40,00', 'Total | 0,85'],
+          '0.85',
+          why: ReceiptCheckReason.otherAmount,
+          other: '40',
+        );
+        // A row that is passed over after it takes no doubt away.
+        total(
+          ['Total | 40,00', 'Total | 0,85', 'Total em cartao | 0,01'],
+          '0.85',
+          why: ReceiptCheckReason.otherAmount,
+          other: '40',
+        );
+        // Printed again, but as the card's new balance.
+        total([
+          'TOTAL | 23,40',
+          'Visa | 23,40',
+          'Total | 0,40',
+          'Novo saldo | 0,40',
+        ], '23.4');
+      });
+
+      test('is not a row of the table under a heading that says Total', () {
+        total([
+          'TOTAL | 23,40',
+          'Base | Quota | Total',
+          '10,00 | 0,60 | 10,60',
+        ], '23.4');
+        // Its rows run together on a slanted photo.
+        total([
+          'TOTAL | 23,40',
+          'Base | Quota | Total',
+          '10,00 | 9,00 | 0,60 | 2,07 | 10,60 | 11,07',
+        ], '23.4');
+        total([
+          'TOTAL | 24,60',
+          'IVA INCLUIDO',
+          'Base | Total',
+          '23% | 20,00 | 4,60',
+        ], '24.6');
+      });
+
+      test('is what the VAT table makes when its own row is lost', () {
+        total(
+          [
+            'TOTAL | X-35',
+            'NUMERARIO | 25,00',
+            'TROCO | 0,40',
+            'IVA INCLUIDO',
+            'Base | Total',
+            '23% | 20,00 | 4,60',
+          ],
+          '24.6',
+          why: ReceiptCheckReason.largestAmount,
+        );
+      });
+
+      test('is what every row of the VAT table makes, not its first', () {
+        total(
+          [
+            for (final x in ['7,20', '8,00', '9,40', '5,60', '5,00'])
+              'Artigo | $x',
+            'TOTAL | X-35',
+            'NUMERARIO | 40,00',
+            'TROCO | 4,80',
+            'IVA INCLUIDO',
+            'Base | Total',
+            '23% | 20,00 | 4,60 | 24,60',
+            '6% | 10,00 | 0,60 | 10,60',
+          ],
+          '35.2',
+          why: ReceiptCheckReason.largestAmount,
+        );
+      });
+
+      test('is to check when more was paid under it', () {
+        total(
+          ['Artigo | 30,60', 'TOTAL | 0,60', 'CARTAO | 30,60 | EUR'],
+          '0.6',
+          why: ReceiptCheckReason.otherAmount,
+          other: '30.6',
+        );
+        total(
+          ['TOTAL | 0,60', '30,60 | EUR', 'CARTAO'],
+          '0.6',
+          why: ReceiptCheckReason.otherAmount,
+          other: '30.6',
+        );
+        // Cash is often more, so it speaks only when another row says it too.
+        total(
+          [
+            'TOTAL | 4,00',
+            'Itens: 4',
+            'DINHEIRO | 9,00',
+            '0% | 0,00 | 9,00 | 9,00',
+          ],
+          '4',
+          why: ReceiptCheckReason.otherAmount,
+          other: '9',
+        );
+        // With its change or a tip between them, the payment agrees.
+        total(['TOTAL | 12,60', 'MB | 20,00', 'Resto | 7,40'], '12.6');
+        total(['TOTAL | 12,60', 'Tip | 2,40', 'Visa | 15,00'], '12.6');
+        total(['TOTAL | 12,60', 'Em aberto | 12,60', 'MB | 20,00'], '12.6');
+        total(['Menu | 12,60', 'TOTAL | 12,60', 'Visa | 15,10'], '12.6');
+        total(['Totalt | 200 kr', 'Kort | 200 kr', 'Kort | 250.50'], '200');
+        // Cash is rounded, and so its change is.
+        total([
+          'Totaal | 12,37',
+          'Contant | 20,00',
+          'Betaald | 20,00',
+          'Terug | 7,65',
+        ], '12.37');
+        total(['Totaal | 12,37', 'Pin | 20,00', 'Terug | 7,65'], '12.37');
+        total([
+          'Totalt | 126,40',
+          'Kontant | 200,00',
+          'Mottatt | 200,00',
+          'Tilbake | 74,00',
+        ], '126.4');
+      });
+
+      test('is to check when the VAT is of more, and nothing says why', () {
+        const table = ['IVA 23%', '23% | 20,00 | 4,60 | 24,60'];
+        total(
+          ['TOTAL | 3,60', ...table],
+          '3.6',
+          why: ReceiptCheckReason.otherAmount,
+          other: '24.6',
+        );
+        for (final off in [
+          'Desconto | 95%',
+          'Vale | -5,00',
+          'Artigos | 24,60',
+          'Oferta | 21,00',
+        ]) {
+          total([off, 'TOTAL | 3,60', ...table], '3.6');
+        }
+        // Rounded for cash.
+        total(['TOTAL | 24,55', ...table], '24.55');
+        // Two deductions with no minus.
+        total([
+          'Gutschein | 5,00',
+          'Gutschein | 3,00',
+          'Summe | 32,00',
+          'MwSt 19% | 33,61 | 6,39',
+        ], '32');
+        total([
+          'Promo | -10,00',
+          'Promo | -11,50',
+          'TOTAL | 3,60',
+          ...table,
+        ], '3.6');
+        // The lines of an invoice, with the table of them above the total.
+        total([
+          'TAX INVOICE',
+          '20% | 100.00 | 20.00 | 120.00',
+          '10% | 63.64 | 6.36 | 70.00',
+          'VAT summary',
+          '20% | 100.00 | 20.00',
+          '10% | 63.64 | 6.36',
+          'Total | 190.00',
+        ], '190');
+      });
+
+      test('is not doubted for what is no payment', () {
+        for (final row in [
+          'Dinheiro | 50,00',
+          'Paid | 50,00',
+          'Saldo do cartao | 127,50',
+          'Card limit | 5000,00',
+          'Win a 1000,00 gift card',
+          'Visa 05.12.2026 kl 14.30',
+          'girocard gueltig bis 12.28',
+          'Data used 512.50 MB',
+          '512.50 MB used',
+          'Contactless card up to 100.00',
+          'Carte fidelite 15,20',
+          'Capital Social | 50 000,00',
+          '05.12.2026 kl 14.30',
+          'Aberto 8.00 - 22.00',
+          'POS v12.50',
+          'Tel. 044.123.45.67',
+          'USD | 58,50',
+        ]) {
+          total(['TOTAL | 4,50', row], '4.5');
+        }
+        total(['Total | 1,080', 'Card 48213'], '1080', company: 'JPY');
+      });
+
+      test('is the amount due, whatever came off the one above it', () {
+        total([
+          'Summe | 40,00',
+          'Gutschein | -5,00',
+          'Gutschein | -3,00',
+          'Zu zahlen | 32,00',
+          'EC | 32,00',
+          'MwSt 19% | 33,61 | 6,39',
+        ], '32');
+        total([
+          'Total TTC | 22,00',
+          'Ticket | 9,00',
+          'Ticket | 11,50',
+          'Net a payer | 1,50',
+          'TVA 10% | 20,00 | 2,00',
+        ], '1.5');
+        total([
+          'Total | 40,00',
+          'Vale | -38,00',
+          'Total | 2,00',
+          'IVA 23% | 32,52 | 7,48',
+        ], '2');
+        total([
+          'Total | 50,00',
+          'Coupon 95%',
+          'Total | 2,50',
+          'Visa | 2,50',
+        ], '2.5');
+        total(['Total | 50,00', 'Discount 10%', 'Total | 45,00'], '45');
+        total([
+          'Total TTC | 22,00',
+          'Ticket resto',
+          'Net a payer | 1,50',
+          'TVA 10% | 20,00 | 2,00',
+        ], '1.5');
+        total([
+          'Total | 40,00',
+          'Vale | -38,00',
+          'Saldo do vale | 12,00',
+          'Total | 2,00',
+          'IVA 23% | 32,52 | 7,48',
+        ], '2');
+        // Two gift cards, and no word for the amount due.
+        total([
+          'Total | 60,00',
+          'Gift card | -30,00',
+          'Gift card | -25,00',
+          'Total | 5,00',
+          'VAT 20% | 50,00 | 10,00',
+        ], '5');
+        // Nothing says why: the row that names what is due is enough.
+        total([
+          'Total TTC | 22,00',
+          'Net a payer | 1,50',
+          'TVA 10% | 20,00 | 2,00',
+        ], '1.5');
+        // What came off is printed, in one place or in parts.
+        total([
+          'Total | 40,00',
+          'Total | 2,00',
+          'Ja entregue | 38,00',
+          'IVA 23% | 32,52 | 7,48',
+        ], '2');
+        total([
+          'Total | 40,00',
+          'Promo | 20,00',
+          'Oferta | 17,50',
+          'Total | 2,50',
+          'IVA 23% | 32,52 | 7,48',
+        ], '2.5');
+        // A VAT table, a subtotal or a balance between them changes nothing.
+        total([
+          'Total | 1200,00',
+          'IVA 20% | 1000,00 | 200,00',
+          'Acconto | 600,00',
+          'Acconto | 500,00',
+          'Total em falta | 100,00',
+        ], '100');
+        total([
+          'Total | 40,00',
+          '90% staff discount',
+          'Total | 4,00',
+          'VAT 20% | 33,33 | 6,67',
+        ], '4');
+        // The larger one was paid, and a discount is only spoken of.
+        total([
+          'TOTAL | 23,40',
+          'Visa | 23,40',
+          'Desconto em cartao | 2,00',
+          'Total | 0,40',
+        ], '23.4');
+        total(['Total litres | 52.30', 'Total | 45'], '45');
+        total(['Totalt | 100,40', 'Avrundning', 'Totalt | 100 kr'], '100');
+        total([
+          'Totaal | 40,02',
+          'Te betalen | 40,00',
+          'Contant | 50,00',
+          'Terug | 10,00',
+        ], '40');
+      });
+
+      test('can be on a row that names the card, or counts what it is for', () {
+        total(['Total | 40,00', 'Remise | -5,00', 'Total carte | 35,00'], '35');
+        total([
+          'Summe | 40,00',
+          'Trinkgeld | 5,00',
+          'Summe Karte | 45,00',
+        ], '45');
+        total(['Almoco | 45,00', 'Total 3 artigos | 45'], '45');
+        total(['Totalt 3 varor | 200 kr'], '200', company: 'SEK');
+        total(['TOTAL | 23,40 | 14 itens'], '23.4');
+        total(['TOTAL | 3.00 UNIDADES | 45.000'], '45000');
+        total(['Total unidades 3.00 | 45.000'], '45000');
+        total(['Totalt antal 2,5 | 450 kr'], '450', company: 'SEK');
+        total(['Total varer | 245 kr'], '245', company: 'SEK');
+        total(['Total articulos | 45.000'], '45000');
+        total(['Total | 45.000 articulos'], '45000');
+        total(['Total | 45000 articulos'], '45000');
+      });
+
+      test('is not the table when a larger amount was no cash', () {
+        total(
+          [
+            'Crisps | 12.00',
+            'Milk | 3.00',
+            'TO7AL | 15.00',
+            'Visa | 15.00',
+            'VAT',
+            '20% | 10.00 | 2.00',
+          ],
+          '15',
+          why: ReceiptCheckReason.largestAmount,
+          company: 'GBP',
+        );
+      });
+
+      test('is not the table when what was paid is no cash', () {
+        total(
+          [
+            'Kaffee | 12,00',
+            'Brot | 3,00',
+            'SUMM3 | l5,O0',
+            'Bezahlt | 15,00',
+            'MwSt',
+            '20% | 10,00 | 2,00',
+          ],
+          '15',
+          why: ReceiptCheckReason.largestAmount,
+        );
+      });
+
+      test('can stand under three headings', () {
+        total(['Food | Drinks | Total', '30.00 | 12.00 | 42.00'], '42');
+        total([
+          'Total covers | 2.00',
+          'Food | Drinks | Total',
+          '30.00 | 12.00 | 42.00',
+        ], '42');
+        total([
+          'Total covers | 2,00',
+          'Base | Quota | Total',
+          '30,00 | 6,00 | 36,00',
+        ], '36');
+        total([
+          'Food | Drinks | Total',
+          '30.00 | 12.00 | 42.00',
+          'Adults | Kids | Total',
+          '20.00 | 10.00 | 30.00',
+        ], '30');
+        total([
+          'Total litres | 52.30',
+          'Litres | Price | Total',
+          '20.00 | 1.799 | 35.98',
+        ], '35.98');
+        total([
+          'IVA',
+          'Base | Cuota | Total',
+          '21% | 100,00 | 21,00 | 121,00',
+          'Efectivo | 150,00',
+        ], '121');
+      });
+
+      test('keeps its decimals on a till that prints three', () {
+        total([
+          'Livro | 15,00',
+          'IVA | 23,00% | 12,20 | 2,80',
+          'Liquido | 12,200',
+          'Imposto | 2,800',
+          'Total a pagar | 15,000',
+        ], '15');
+        // Two coffees at a thousand each: a round quantity is no evidence.
+        total([
+          '1.00 | Pan | 1.000',
+          '2.00 | Cafe | 2.000',
+          'TOTAL | 12.500',
+        ], '12500');
+        // Thousands: nothing is printed both ways, or only one amount is.
+        total(['Mesa | 10,000', 'Total | 10,000'], '10000');
+        total(['Un. | 1,00', 'Mesa | 1,000', 'Total | 1,000'], '1000');
+        total([
+          'Pen | 1.00',
+          'Ink | 2.00',
+          'Desk | 1,000',
+          'Lamp | 2,000',
+          'Total | 3,003.00',
+        ], '3003');
+        // Nor where both separators are used for decimals.
+        total([
+          'Pen | 1,50',
+          'Ink | 2,25',
+          'Cap | 3.50',
+          'Lamp | 1,500',
+          'Total | 2,250',
+        ], '2250');
+        total(['A | 1.000', 'B | 2.000', 'Total | 3.000'], '3', company: 'KWD');
+      });
+    });
+
     group('what the tax lines say stands when the sums hold', () {
       reads(
         'CGST and SGST on one base',
@@ -344,16 +852,16 @@ void main() {
       'a row per rate, the tax before the base, and a closing total a cent off',
       [
         'Markt Beispiel',
-        'SUMME | 25,00',
+        'SUMME | 25,01',
         'MwSt | Betrag | Netto',
-        'A 23% | 1,87 | 8,13',
-        'B 13% | 1,73 | 13,27',
-        'SUMME | 3,61 | 21,40',
+        'A 23% | 2,81 | 12,20',
+        'B 13% | 1,15 | 8,85',
+        'SUMME | 3,97 | 21,05',
       ],
       company: 'EUR',
-      total: '25',
+      total: '25.01',
       totalsMatch: true,
-      taxes: ['MWST 23% 1.87', 'MWST 13% 1.73'],
+      taxes: ['MWST 23% 2.81', 'MWST 13% 1.15'],
     );
     reads(
       'a 0% row, so its closing total is more than the taxed part',

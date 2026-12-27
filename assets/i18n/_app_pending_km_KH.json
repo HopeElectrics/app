@@ -3823,6 +3823,7 @@
   "task_lines_n_tasks": ":count កិច្ចការ",
   "receipt_why_totals_differ": "សរុបរង :subtotal + ពន្ធ :tax គឺ :sum មិនមែន :total ទេ។ មានប្រាក់ទឹកតែ ឬអានលេខខុស?",
   "receipt_why_largest_amount": "គ្មានបន្ទាត់ TOTAL ទេ៖ នេះជាចំនួនទឹកប្រាក់ធំបំផុតនៅជិតខាងក្រោម។",
+  "receipt_why_other_amount": "បង្កាន់ដៃក៏បង្ហាញ :other ដែរ។ អានលេខខុស?",
   "receipt_why_empty_tip": "បន្ទាត់ប្រាក់ទឹកតែទទេ ដូច្នេះសរុបប្រហែលជាមិនរួមបញ្ចូលប្រាក់ទឹកតែទេ។",
   "receipt_why_ambiguous_date": ":date ក៏អាចជា :other ដែរ។",
   "receipt_why_tax_rate": ":rate នៃ :net គឺ :expected មិនមែន :amount ទេ។ ផ្នែកខ្លះនៃបង្កាន់ដៃប្រហែលជាមិនជាប់ពន្ធ។",

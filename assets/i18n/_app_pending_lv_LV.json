@@ -3922,6 +3922,7 @@
   "task_lines_n_tasks": ":count uzdevumi",
   "receipt_why_totals_differ": "Starpsumma :subtotal + nodoklis :tax ir :sum, nevis :total. Dzeramnauda vai nepareizi nolasīts cipars?",
   "receipt_why_largest_amount": "Nav rindas KOPĀ: šī ir lielākā summa apakšdaļā.",
+  "receipt_why_other_amount": "Čekā ir arī :other. Nepareizi nolasīts cipars?",
   "receipt_why_empty_tip": "Dzeramnaudas rinda ir tukša, tāpēc kopsumma, iespējams, neietver dzeramnaudu.",
   "receipt_why_ambiguous_date": ":date varētu būt arī :other.",
   "receipt_why_tax_rate": ":rate no :net ir :expected, nevis :amount. Daļa čeka, iespējams, nav apliekama ar nodokli.",

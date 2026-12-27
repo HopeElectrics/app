@@ -3835,6 +3835,7 @@
   "task_lines_n_tasks": ":count tugas",
   "receipt_why_totals_differ": "Subtotal :subtotal + pajak :tax adalah :sum, bukan :total. Ada tip, atau angka yang salah terbaca?",
   "receipt_why_largest_amount": "Tidak ada baris TOTAL: ini adalah jumlah terbesar di dekat bagian bawah.",
+  "receipt_why_other_amount": "Struk juga menampilkan :other. Ada angka yang salah terbaca?",
   "receipt_why_empty_tip": "Baris tip kosong, jadi total mungkin tidak termasuk tip.",
   "receipt_why_ambiguous_date": ":date bisa juga berarti :other.",
   "receipt_why_tax_rate": ":rate dari :net adalah :expected, bukan :amount. Sebagian struk mungkin tidak kena pajak.",

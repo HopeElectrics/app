@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": ":count tarefas",
   "receipt_why_totals_differ": "Subtotal :subtotal + imposto :tax dá :sum, não :total. Uma gorjeta, ou um algarismo mal lido?",
   "receipt_why_largest_amount": "Sem linha de TOTAL: este é o valor mais alto perto do fim.",
+  "receipt_why_other_amount": "O recibo também mostra :other. Um algarismo mal lido?",
   "receipt_why_empty_tip": "A linha da gorjeta está em branco, por isso o total pode não incluir gorjeta.",
   "receipt_why_ambiguous_date": ":date também pode ser :other.",
   "receipt_why_tax_rate": ":rate de :net é :expected, não :amount. Parte do recibo pode não estar tributada.",

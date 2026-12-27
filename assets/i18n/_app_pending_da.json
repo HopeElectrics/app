@@ -3828,6 +3828,7 @@
   "task_lines_n_tasks": ":count opgaver",
   "receipt_why_totals_differ": "Subtotal :subtotal + moms :tax er :sum, ikke :total. Drikkepenge, eller et fejllæst ciffer?",
   "receipt_why_largest_amount": "Ingen TOTAL-linje: dette er det største beløb nederst.",
+  "receipt_why_other_amount": "Kvitteringen viser også :other. Et fejllæst ciffer?",
   "receipt_why_empty_tip": "Linjen til drikkepenge er tom, så totalen indeholder måske ikke drikkepenge.",
   "receipt_why_ambiguous_date": ":date kunne også være :other.",
   "receipt_why_tax_rate": ":rate af :net er :expected, ikke :amount. En del af kvitteringen er måske momsfri.",

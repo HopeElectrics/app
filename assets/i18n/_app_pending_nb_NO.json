@@ -3918,6 +3918,7 @@
   "task_lines_n_tasks": ":count oppgaver",
   "receipt_why_totals_differ": "Delsum :subtotal + mva. :tax er :sum, ikke :total. Tips, eller et feillest siffer?",
   "receipt_why_largest_amount": "Ingen TOTALT-linje: dette er det største beløpet nederst.",
+  "receipt_why_other_amount": "Kvitteringen viser også :other. Et feillest siffer?",
   "receipt_why_empty_tip": "Tipslinjen er tom, så totalen inkluderer kanskje ikke tips.",
   "receipt_why_ambiguous_date": ":date kan også være :other.",
   "receipt_why_tax_rate": ":rate av :net er :expected, ikke :amount. En del av kvitteringen kan være uten mva.",

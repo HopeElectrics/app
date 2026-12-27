@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": ":count ülesannet",
   "receipt_why_totals_differ": "Vahesumma :subtotal + maks :tax on :sum, mitte :total. Jootraha või valesti loetud number?",
   "receipt_why_largest_amount": "KOKKU-rida puudub: see on suurim summa alaosas.",
+  "receipt_why_other_amount": "Kviitungil on ka :other. Valesti loetud number?",
   "receipt_why_empty_tip": "Jootraha rida on tühi, seega ei pruugi kogusumma jootraha sisaldada.",
   "receipt_why_ambiguous_date": ":date võib olla ka :other.",
   "receipt_why_tax_rate": ":rate summast :net on :expected, mitte :amount. Osa kviitungist võib olla maksuvaba.",

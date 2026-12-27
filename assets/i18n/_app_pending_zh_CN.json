@@ -3921,6 +3921,7 @@
   "task_lines_n_tasks": ":count 个任务",
   "receipt_why_totals_differ": "小计 :subtotal + 税 :tax 为 :sum，而不是 :total。是小费，还是某个数字识别错了？",
   "receipt_why_largest_amount": "没有 TOTAL 行：这是底部附近最大的金额。",
+  "receipt_why_other_amount": "收据上还有 :other。是某个数字识别错了吗？",
   "receipt_why_empty_tip": "小费一行为空，因此总计可能不含小费。",
   "receipt_why_ambiguous_date": ":date 也可能是 :other。",
   "receipt_why_tax_rate": ":net 的 :rate 是 :expected，而不是 :amount。收据的一部分可能未征税。",

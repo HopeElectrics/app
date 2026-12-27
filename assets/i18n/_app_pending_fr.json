@@ -3910,6 +3910,7 @@
   "task_lines_n_tasks": ":count tâches",
   "receipt_why_totals_differ": "Sous-total :subtotal + taxe :tax font :sum, et non :total. Un pourboire, ou un chiffre mal lu ?",
   "receipt_why_largest_amount": "Pas de ligne TOTAL : c'est le montant le plus élevé vers le bas du reçu.",
+  "receipt_why_other_amount": "Le reçu indique aussi :other. Un chiffre mal lu ?",
   "receipt_why_empty_tip": "La ligne du pourboire est vide, le total n'inclut donc peut-être pas de pourboire.",
   "receipt_why_ambiguous_date": ":date pourrait aussi être :other.",
   "receipt_why_tax_rate": ":rate de :net font :expected, et non :amount. Une partie du reçu n'est peut-être pas taxée.",

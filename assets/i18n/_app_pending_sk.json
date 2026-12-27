@@ -3824,6 +3824,7 @@
   "task_lines_n_tasks": "Úlohy: :count",
   "receipt_why_totals_differ": "Medzisúčet :subtotal + daň :tax je :sum, nie :total. Prepitné alebo zle prečítaná číslica?",
   "receipt_why_largest_amount": "Chýba riadok SPOLU: toto je najvyššia suma pri spodnom okraji.",
+  "receipt_why_other_amount": "Na bločku je aj :other. Zle prečítaná číslica?",
   "receipt_why_empty_tip": "Riadok s prepitným je prázdny, takže celková suma nemusí obsahovať prepitné.",
   "receipt_why_ambiguous_date": ":date môže byť aj :other.",
   "receipt_why_tax_rate": ":rate z :net je :expected, nie :amount. Časť bločku možno nie je zdanená.",

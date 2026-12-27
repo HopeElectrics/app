@@ -3919,6 +3919,7 @@
   "task_lines_n_tasks": ":count görev",
   "receipt_why_totals_differ": "Ara toplam :subtotal + vergi :tax = :sum, :total değil. Bahşiş mi, yoksa yanlış okunan bir rakam mı?",
   "receipt_why_largest_amount": "TOPLAM satırı yok: bu, alt kısma yakın en büyük tutar.",
+  "receipt_why_other_amount": "Fişte :other tutarı da var. Yanlış okunan bir rakam mı?",
   "receipt_why_empty_tip": "Bahşiş satırı boş, bu yüzden toplam bahşişi içermiyor olabilir.",
   "receipt_why_ambiguous_date": ":date aynı zamanda :other da olabilir.",
   "receipt_why_tax_rate": ":net tutarının :rate oranı :expected eder, :amount değil. Fişin bir kısmı vergisiz olabilir.",
