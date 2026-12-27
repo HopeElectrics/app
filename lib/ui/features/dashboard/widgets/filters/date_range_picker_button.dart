@@ -163,7 +163,11 @@ Future<void> openDateRangePicker(
   final RenderBox? box = context.findRenderObject() as RenderBox?;
   final Offset offset = box?.localToGlobal(Offset.zero) ?? Offset.zero;
   final size = box?.size ?? const Size(160, 32);
-  final result = await Navigator.of(context).push<DashboardDateRange?>(
+  // The root navigator, because the anchor and the width are the window's: a
+  // record pane has a navigator of its own, narrower than the picker, and
+  // clips it (docs/pane-width-and-overflow.md § A picker sized to the window).
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final result = await navigator.push<DashboardDateRange?>(
     _DateRangePickerRoute(
       anchor: Rect.fromLTWH(offset.dx, offset.dy, size.width, size.height),
       current: current,

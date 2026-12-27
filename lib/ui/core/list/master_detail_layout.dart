@@ -1425,6 +1425,9 @@ class _PaneRoot extends StatelessWidget {
     // One unified pane handles both slide-over and full-screen.
     return MasterDetailPaneScope(
       paneActions: actionsRow,
+      fullScreenToggle: isNarrow || inFoldSplit
+          ? null
+          : PaneFullScreenButton(isFullScreen: isFullScreen),
       paneLeading: leading,
       // Single-key pane shortcuts (F / J / K / ↑ / ↓ / Esc). Routed
       // through Shortcuts + Actions rather than a bare CallbackShortcuts
@@ -1497,6 +1500,27 @@ class _PaneRoot extends StatelessWidget {
   }
 }
 
+/// The pane's full-screen toggle, the `F` key for a pointer.
+class PaneFullScreenButton extends StatelessWidget {
+  const PaneFullScreenButton({super.key, required this.isFullScreen});
+
+  final bool isFullScreen;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: isFullScreen
+        ? context.tr('exit_full_screen')
+        : context.tr('open_in_full_screen'),
+    icon: Icon(
+      isFullScreen ? Icons.close_fullscreen : Icons.open_in_full,
+      size: 18,
+    ),
+    onPressed: () =>
+        _toggleFullScreenInUrl(context, isFullScreen: isFullScreen),
+    splashRadius: 18,
+  );
+}
+
 class _PaneActionsRow extends StatelessWidget {
   const _PaneActionsRow({
     required this.basePath,
@@ -1536,18 +1560,7 @@ class _PaneActionsRow extends StatelessWidget {
             ),
             ?steps,
             if (showFullScreenToggle)
-              IconButton(
-                tooltip: isFullScreen
-                    ? context.tr('exit_full_screen')
-                    : context.tr('open_in_full_screen'),
-                icon: Icon(
-                  isFullScreen ? Icons.close_fullscreen : Icons.open_in_full,
-                  size: 18,
-                ),
-                onPressed: () =>
-                    _toggleFullScreenInUrl(context, isFullScreen: isFullScreen),
-                splashRadius: 18,
-              ),
+              PaneFullScreenButton(isFullScreen: isFullScreen),
             IconButton(
               tooltip: context.tr('close'),
               icon: const Icon(Icons.close, size: 18),
@@ -1803,6 +1816,7 @@ class MasterDetailPaneScope extends InheritedWidget {
     super.key,
     this.paneActions,
     this.paneLeading,
+    this.fullScreenToggle,
     required super.child,
   });
 
@@ -1818,6 +1832,11 @@ class MasterDetailPaneScope extends InheritedWidget {
   /// [paneActions] carries the trailing chrome).
   final Widget? paneLeading;
 
+  /// The full-screen toggle alone, for a page in the pane that keeps an
+  /// `AppBar` of its own (a client's statement). Null wherever
+  /// [paneActions] would leave it out.
+  final Widget? fullScreenToggle;
+
   static bool isInPane(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MasterDetailPaneScope>() !=
       null;
@@ -1830,10 +1849,15 @@ class MasterDetailPaneScope extends InheritedWidget {
       .dependOnInheritedWidgetOfExactType<MasterDetailPaneScope>()
       ?.paneLeading;
 
+  static Widget? fullScreenToggleOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<MasterDetailPaneScope>()
+      ?.fullScreenToggle;
+
   @override
   bool updateShouldNotify(MasterDetailPaneScope oldWidget) =>
       paneActions != oldWidget.paneActions ||
-      paneLeading != oldWidget.paneLeading;
+      paneLeading != oldWidget.paneLeading ||
+      fullScreenToggle != oldWidget.fullScreenToggle;
 }
 
 // ─── Pane keyboard shortcuts ─────────────────────────────────────────────

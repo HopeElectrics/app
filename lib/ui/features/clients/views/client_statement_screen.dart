@@ -7,6 +7,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/utils/save_bytes.dart';
 import 'package:admin/ui/core/utils/save_download.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
@@ -112,6 +113,7 @@ class _ClientStatementScreenState extends State<ClientStatementScreen>
                     icon: const Icon(Icons.refresh),
                     onPressed: _vm.isLoading ? null : () => _vm.load(),
                   ),
+                  ?MasterDetailPaneScope.fullScreenToggleOf(context),
                 ],
               ),
               body: Column(
