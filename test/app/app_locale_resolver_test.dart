@@ -3,7 +3,6 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/l10n/supported_locales.dart';
