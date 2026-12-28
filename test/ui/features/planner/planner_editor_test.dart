@@ -1,3 +1,5 @@
+import 'package:admin/app/theme.dart';
+
 import '../../../_localization_helper.dart';
 
 import 'dart:convert';
@@ -132,10 +134,7 @@ void main() {
           value: _Services(),
           child: MaterialApp(
             localizationsDelegates: const [SyncLocalizationDelegate()],
-            theme: ThemeData(
-              brightness: dark ? Brightness.dark : Brightness.light,
-              extensions: [dark ? InTheme.dark : InTheme.light],
-            ),
+            theme: buildInTheme(dark ? InTheme.dark : InTheme.light),
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -182,6 +181,16 @@ void main() {
       }
 
       await open();
+      final save = find.text('Save appointment');
+      final cancel = find.text('Cancel');
+      expect(
+        tester.getCenter(save).dy,
+        closeTo(tester.getCenter(cancel).dy, 1),
+      );
+      expect(
+        tester.getCenter(save).dx,
+        greaterThan(tester.getCenter(cancel).dx),
+      );
       await tester.enterText(field('Client'), 'Rox');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Roxy').last);

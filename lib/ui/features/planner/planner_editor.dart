@@ -411,11 +411,17 @@ class _PlannerEditorState extends State<PlannerEditor> {
                   runSpacing: 4,
                   children: [
                     OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(64, 44),
+                      ),
                       onPressed: _busy ? null : () => Navigator.pop(context),
                       child: Text(context.tr(_editable ? 'cancel' : 'close')),
                     ),
                     if (_editable)
                       FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(64, 44),
+                        ),
                         onPressed: _busy ? null : _save,
                         child: Text(
                           _busy
@@ -518,6 +524,7 @@ class PlannerDateTimeFields extends StatelessWidget {
         SizedBox(
           width: width,
           child: InTimeField(
+            compact: false,
             labelText: context.tr(
               start ? 'planner_start_time' : 'planner_end_time',
             ),

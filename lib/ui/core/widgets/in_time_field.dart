@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
@@ -31,6 +32,7 @@ class InTimeField extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.clearable = false,
+    this.compact = true,
   });
 
   /// The currently-set time-of-day. Null renders the placeholder hint.
@@ -65,6 +67,9 @@ class InTimeField extends StatefulWidget {
   /// (clear + picker buttons side-by-side). Avoid in tight table cells
   /// where the suffix would crowd the value.
   final bool clearable;
+
+  /// Use standard form spacing when paired with a date field.
+  final bool compact;
 
   @override
   State<InTimeField> createState() => _InTimeFieldState();
@@ -211,15 +216,17 @@ class _InTimeFieldState extends State<InTimeField> {
         enabled: widget.enabled,
         autofocus: widget.autofocus,
         textAlignVertical: TextAlignVertical.center,
-        style: const TextStyle(fontSize: 12),
+        style: widget.compact ? const TextStyle(fontSize: 12) : null,
         decoration: InputDecoration(
           isDense: true,
           labelText: widget.labelText,
           hintText: _hint(context),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 8,
-          ),
+          contentPadding: widget.compact
+              ? const EdgeInsets.all(8)
+              : EdgeInsets.symmetric(
+                  horizontal: InSpacing.md(context),
+                  vertical: InSizes.fieldPadV,
+                ),
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,
             children: suffixChildren,

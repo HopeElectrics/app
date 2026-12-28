@@ -322,6 +322,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                         );
                         if (!_canCreate) return controls;
                         final create = FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(64, 44),
+                          ),
                           onPressed: _open,
                           icon: const Icon(Icons.add),
                           label: Text(context.tr('planner_new')),
