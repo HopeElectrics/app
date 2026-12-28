@@ -1,14 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:logging/logging.dart';
 
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/data/repositories/statics_repository.dart';
-import 'package:admin/l10n/supported_locales.dart';
 
 /// The active company's Custom Labels — `settings.translations`, edited under
 /// Settings → Localization → Custom Labels — as the app's own strings should
@@ -22,13 +21,18 @@ import 'package:admin/l10n/supported_locales.dart';
 ///
 /// - **It watches the company row**, not a settings save: a save, a Sync and
 ///   a `/refresh` all rewrite that row, and a company switch swaps the stream.
+///   (`AppLocaleResolver` reads its row once and recomputes on a local save
+///   only, so a label changed on another device would not reach it.)
 /// - **Company only, no client or group cascade.** The app's own strings are
 ///   not about one client; React applies the company map too.
 /// - **Empty while the app shows another language than the company's.**
 ///   Someone who set the app to English on a German company would otherwise
 ///   read German labels inside English sentences. React applies them to
 ///   whatever language is active; skipping them here was a product decision.
-///   With no explicit preference the interface follows the device.
+///   The comparison is with the language the app SHOWS (`AppLocaleResolver`),
+///   not with the device setting: a company whose language ships no UI
+///   strings (Turkish, say) runs the app in English with no device override
+///   at all, and its labels are Turkish words.
 /// - **Empty when signed out**, so the next user's login screen is the
 ///   bundle's.
 class CompanyLabelOverrides extends ValueNotifier<Map<String, String>> {
@@ -52,7 +56,8 @@ class CompanyLabelOverrides extends ValueNotifier<Map<String, String>> {
   final AuthRepository _auth;
   final CompanyRepository _company;
 
-  /// The explicit interface locale. Null follows the device.
+  /// The locale the app renders in — `Services.appLocale`. Null only before
+  /// a company is active.
   final ValueListenable<Locale?> _appLocale;
   final StaticsRepository _statics;
 
@@ -93,18 +98,14 @@ class CompanyLabelOverrides extends ValueNotifier<Map<String, String>> {
       _set(const {});
       return;
     }
-    final shown =
-        _appLocale.value ??
-        resolveAppLocaleList(
-          WidgetsBinding.instance.platformDispatcher.locales,
-          kSupportedLocales,
-          explicit: false,
-        );
-    final written = await _companyLanguage();
-    if (_disposed || seq != _seq) return;
-    if (written != null && written != shown.languageCode) {
-      _set(const {}, withheld: true);
-      return;
+    final shown = _appLocale.value;
+    if (shown != null) {
+      final written = await _companyLanguage();
+      if (_disposed || seq != _seq) return;
+      if (written != null && written != shown.languageCode) {
+        _set(const {}, withheld: true);
+        return;
+      }
     }
     _set(labels);
   }

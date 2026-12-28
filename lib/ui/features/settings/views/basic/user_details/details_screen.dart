@@ -26,7 +26,7 @@ const kUserDetailsDetailsSearchKeys = <String>[
   'last_name',
   'email',
   'phone',
-  'document_language',
+  'account_language',
   'signature',
   'sign_out',
 ];
@@ -113,10 +113,13 @@ class _DetailsForm extends StatelessWidget {
             final companyLanguage =
                 services.statics.languages[companyLanguageId]?.name;
             return SearchableDropdownField<Language>(
-              label: context.tr('document_language'),
+              label: context.tr('account_language'),
               items: languages,
+              idleResults: languages.length,
+              maxResults: languages.length,
               initialValue: activeLanguage,
               displayString: (l) => l.name,
+              searchTextOf: (l) => l.searchText,
               idOf: (l) => l.id,
               hintText: companyLanguage == null
                   ? context.tr('default')

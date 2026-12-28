@@ -1202,8 +1202,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
           widget.services.simulateFold,
         ]),
         builder: (context, _) => ValueListenableBuilder<Locale?>(
-          // App Language is a device preference, independent of document language.
-          valueListenable: widget.services.locale,
+          // Resolved locale: device override → user preference → active company's
+          // settings.language_id → English (see AppLocaleResolver). The device
+          // App Language picker writes `services.locale`, which feeds this.
+          valueListenable: widget.services.appLocale,
           builder: (context, locale, _) => MaterialApp.router(
             title: 'Invoice Ninja',
             debugShowCheckedModeBanner: false,
@@ -1225,7 +1227,8 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
               accentOverride: widget.services.accentColor.value,
             ),
             supportedLocales: kSupportedLocales,
-            // The device locale skips opt-in-only languages; explicit choices pass through.
+            // The device's locale skips an opt-in-only language; a locale the
+            // resolver or the App Language picker chose goes through as is.
             localeListResolutionCallback: (locales, supported) =>
                 resolveAppLocaleList(
                   locales,

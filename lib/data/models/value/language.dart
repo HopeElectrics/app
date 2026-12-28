@@ -1,3 +1,5 @@
+import 'package:admin/l10n/supported_locales.dart';
+
 /// Statics-bundle language (UI / portal language, not country-locale).
 /// Wire shape matches `admin-portal/lib/data/models/static/language_model.dart`.
 class Language {
@@ -6,9 +8,15 @@ class Language {
   final String id;
   final String name;
 
-  /// IETF locale (`en`, `fr_CA`). Useful for matching against device
-  /// locale; the filter UI only uses `name` for display.
+  /// IETF locale (`en`, `fr_CA`).
   final String locale;
+
+  String get searchText {
+    final code = locale.replaceAll('-', '_');
+    final nativeName =
+        kLocaleNativeNames[code] ?? kLocaleNativeNames[code.split('_').first];
+    return '$name ${nativeName ?? ''} $code ${code.replaceAll('_', '-')}';
+  }
 
   factory Language.fromMap(Map<String, dynamic> json) => Language(
     id: json['id']?.toString() ?? '',

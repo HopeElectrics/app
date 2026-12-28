@@ -163,6 +163,7 @@ class ClientEditSettingsSection extends StatelessWidget {
                       maxResults: languages.length,
                       initialValue: statics.language(draft.languageId),
                       displayString: (l) => l.name,
+                      searchTextOf: (l) => l.searchText,
                       idOf: (l) => l.id,
                       onChanged: (l) => vm.setLanguageId(l?.id ?? ''),
                     ),

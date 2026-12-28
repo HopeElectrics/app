@@ -1,4 +1,6 @@
 {
+  "use_account_or_company_language": "Folosește limba contului sau a companiei",
+  "account_language": "Limba contului",
   "tax_worked_example": "Exemplu: :amount cu taxă de :rate → :net + :tax taxă",
   "applies_when_on": "Se aplică atunci când :setting este activat",
   "preview_a_document": "Previzualizează un document",

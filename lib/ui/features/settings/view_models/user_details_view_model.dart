@@ -154,12 +154,17 @@ class UserDetailsViewModel extends DraftStreamHost<User> {
 
   /// Build the PUT body. Serializes the entire draft user back to the
   /// `/api/v1/users/{id}` shape so fields we don't edit (oauth/2fa
-  /// flags, permissions, etc.) round-trip untouched. Empty `language_id`
-  /// is stripped — Laravel rejects `""` cast to the language foreign
-  /// key.
+  /// flags, permissions, etc.) round-trip untouched. An explicitly cleared language is sent as null to restore
+  /// the company fallback.
   Map<String, dynamic> _buildBody(User draft) {
     final body = Map<String, dynamic>.from(draft.toApi().toJson());
-    if (draft.languageId.isEmpty) body.remove('language_id');
+    if (draft.languageId.isEmpty) {
+      if (initial?.languageId.isNotEmpty ?? false) {
+        body['language_id'] = null;
+      } else {
+        body.remove('language_id');
+      }
+    }
     final password = _pendingPassword;
     if (password != null) body['password'] = password;
     return body;

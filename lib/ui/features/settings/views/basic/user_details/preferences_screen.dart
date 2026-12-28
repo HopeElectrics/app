@@ -92,11 +92,11 @@ class _LocaleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // "Match system", then every shipped language by its own name — 48 rows,
+    // The inherited language, then every shipped language by its own name,
     // so it types to search (CLAUDE.md § Searchable pickers). Keyed on
-    // `localeKey`, with '' for "Match system": no key is empty.
+    // `localeKey`, with a sentinel key for inheritance.
     final options = <({String key, String label})>[
-      (key: _kMatchSystem, label: context.tr('match_system')),
+      (key: _kMatchSystem, label: context.tr('use_account_or_company_language')),
       ...[
         for (final l in kSupportedLocales)
           (key: localeKey(l), label: _label(l)),
