@@ -263,7 +263,7 @@ void main() {
       );
       expect(
         tester.getCenter(bar).dx,
-        closeTo(tester.getCenter(find.text('Monday')).dx, 0.1),
+        closeTo(800 / 14, 0.1),
       );
       expect(tester.getSize(bar).width, closeTo(800 / 7 - 2, 0.1));
 
@@ -279,13 +279,15 @@ void main() {
       );
       expect(find.text('Monday'), findsOneWidget);
       expect(bar, findsNWidgets(2));
+      expect(tester.getSize(bar.first).width, closeTo(800 / 7 - 2, 0.1));
+      expect(tester.getSize(bar.last).width, closeTo(800 / 7 - 2, 0.1));
       expect(
         tester.getCenter(bar.first).dx,
-        closeTo(tester.getCenter(find.text('Sunday')).dx, 0.1),
+        closeTo(800 * 6.5 / 7, 0.1),
       );
       expect(
         tester.getCenter(bar.last).dx,
-        closeTo(tester.getCenter(find.text('Monday')).dx, 0.1),
+        closeTo(800 / 14, 0.1),
       );
     },
   );
