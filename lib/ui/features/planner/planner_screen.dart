@@ -1,3 +1,5 @@
+import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
@@ -24,10 +26,21 @@ class PlannerScreen extends StatelessWidget {
         if (companyId == null || companyId.isEmpty) {
           return const SizedBox.shrink();
         }
-        return _CompanyPlanner(
-          key: ValueKey(companyId),
-          companyId: companyId,
-          api: PlannerApi(services.apiClient),
+        return WatchBuilder<Company?>(
+          cacheKey: companyId,
+          create: () => services.company.watchCompany(companyId),
+          builder: (context, snapshot) => _CompanyPlanner(
+            militaryTime:
+                snapshot.data?.settings.militaryTime ??
+                services
+                    .formatterIfReady(companyId)
+                    ?.settings
+                    .enableMilitaryTime ??
+                MediaQuery.alwaysUse24HourFormatOf(context),
+            key: ValueKey(companyId),
+            companyId: companyId,
+            api: PlannerApi(services.apiClient),
+          ),
         );
       },
     );
@@ -39,9 +52,11 @@ class _CompanyPlanner extends StatefulWidget {
     super.key,
     required this.companyId,
     required this.api,
+    required this.militaryTime,
   });
   final String companyId;
   final PlannerApi api;
+  final bool militaryTime;
 
   @override
   State<_CompanyPlanner> createState() => _CompanyPlannerState();
@@ -128,6 +143,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         initialEnd: interval?.end ?? start.add(const Duration(hours: 1)),
         appointment: appointment,
         reschedule: reschedule,
+        militaryTime: widget.militaryTime,
       ),
     );
     if (!mounted) return;
@@ -404,13 +420,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                               () => widget.api.reschedule(item.id, interval),
                             ),
                             onAction: _action,
-                            militaryTime:
-                                context
-                                    .read<Services>()
-                                    .formatterIfReady(widget.companyId)
-                                    ?.settings
-                                    .enableMilitaryTime ??
-                                MediaQuery.alwaysUse24HourFormatOf(context),
+                            militaryTime: widget.militaryTime,
                           );
                         },
                       ),

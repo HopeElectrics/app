@@ -38,6 +38,7 @@ class InDateField extends StatefulWidget {
     this.lastDate,
     this.clearable = false,
     this.dense = false,
+    this.useThemeBorder = false,
     this.semanticLabel,
     this.errorText,
     this.helperText,
@@ -104,6 +105,7 @@ class InDateField extends StatefulWidget {
   /// reach it — and is shrink-wrapped to 28 px: on touch the padded target
   /// would lay it out at 40 and push the row past its neighbours.
   final bool dense;
+  final bool useThemeBorder;
 
   /// With [dense], announced as the text field's name: a dense cell has no
   /// [labelText] — its column header names it. An empty field still reads its
@@ -167,8 +169,10 @@ class InDateFieldActionSlot {
 }
 
 /// Builds an [InDateField.trailingAction] for its [InDateFieldActionSlot].
-typedef InDateFieldActionBuilder =
-    Widget Function(BuildContext context, InDateFieldActionSlot slot);
+typedef InDateFieldActionBuilder = Widget Function(
+  BuildContext context,
+  InDateFieldActionSlot slot,
+);
 
 /// The width a suffix icon button takes inside the field.
 const double _kSuffixButton = 28;
@@ -320,9 +324,8 @@ class _InDateFieldState extends State<InDateField> {
   /// so picking a date never moves the action).
   InDateFieldActionPlacement _placementFor(BuildContext context, double width) {
     if (!width.isFinite) return InDateFieldActionPlacement.inField;
-    final style = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(fontSize: 14);
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontSize: 14);
     final scaler = MediaQuery.textScalerOf(context);
     double measure(String text) {
       final painter = TextPainter(
@@ -451,8 +454,16 @@ class _InDateFieldState extends State<InDateField> {
                   horizontal: InSpacing.md(context),
                   vertical: InSizes.fieldPadV,
                 ),
-          border: dense ? InputBorder.none : _border(context),
-          enabledBorder: dense ? InputBorder.none : _border(context),
+          border: dense
+              ? InputBorder.none
+              : widget.useThemeBorder
+              ? null
+              : _border(context),
+          enabledBorder: dense
+              ? InputBorder.none
+              : widget.useThemeBorder
+              ? null
+              : _border(context),
           focusedBorder: dense
               ? UnderlineInputBorder(
                   borderSide: BorderSide(

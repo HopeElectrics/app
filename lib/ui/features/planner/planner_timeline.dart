@@ -214,6 +214,8 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
   PlannerAppointment? _dragged;
   PlannerDrag? _dragKind;
   PlannerInterval? _pending;
+  PlannerAppointment? _pendingItem;
+  final _vertical = ScrollController();
   bool _saving = false;
   bool _dragging = false;
 
@@ -312,6 +314,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     _dragged = null;
     _dragKind = null;
     _pending = null;
+    _pendingItem = null;
     _dragging = false;
   });
 
@@ -335,6 +338,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
         widget.onScheduleChanged != null) {
       setState(() {
         _pending = interval;
+        _pendingItem = item;
         _saving = true;
       });
       try {
@@ -343,6 +347,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
         if (mounted) {
           setState(() {
             _pending = null;
+            _pendingItem = null;
             _saving = false;
           });
         }
@@ -366,6 +371,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
   @override
   void dispose() {
     _horizontal.dispose();
+    _vertical.dispose();
     super.dispose();
   }
 
@@ -416,23 +422,35 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
                                   0.0,
                                   viewport.maxHeight - bottom,
                                 );
-                                return SingleChildScrollView(
-                                  padding: EdgeInsets.only(bottom: bottom),
-                                  child: Column(
-                                    children: [
-                                      if (!monthly)
-                                        _strip(context, axis, width, usable)
-                                      else
-                                        for (var week = 0; week < weeks; week++)
-                                          _strip(
-                                            context,
-                                            _axis(
-                                              addDays(widget.start, week * 7),
+                                return Scrollbar(
+                                  controller: _vertical,
+                                  child: SingleChildScrollView(
+                                    controller: _vertical,
+                                    primary: false,
+                                    padding: EdgeInsets.only(bottom: bottom),
+                                    child: Column(
+                                      children: [
+                                        if (!monthly)
+                                          _strip(context, axis, width, usable)
+                                        else
+                                          for (
+                                            var week = 0;
+                                            week < weeks;
+                                            week++
+                                          )
+                                            _strip(
+                                              context,
+                                              _axis(
+                                                addDays(widget.start, week * 7),
+                                              ),
+                                              width,
+                                              math.max(
+                                                0.0,
+                                                usable / weeks - 34,
+                                              ),
                                             ),
-                                            width,
-                                            math.max(0.0, usable / weeks - 34),
-                                          ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 );
                               },
@@ -543,6 +561,8 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     final tokens = context.inTheme;
     final interval = _preview;
     final selection = interval == null ? null : axis.span(interval);
+    final activeItem = _dragged ?? _pendingItem;
+    var activeLane = 0;
     final spans = <_Span>[];
     for (final appointment in widget.appointments) {
       final span = axis.span((start: appointment.start, end: appointment.end));
@@ -565,6 +585,8 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
       } else {
         laneEnds[lane] = span.right;
       }
+      final moving = span.appointment.id == activeItem?.id;
+      if (moving) activeLane = lane;
       final left = span.left * cell;
       final barWidth = math.max(
         1.0,
@@ -577,14 +599,18 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
           width: barWidth,
           top: 4 + lane * rowHeight,
           height: rowHeight - 4,
-          child: _bar(
-            context,
-            span.appointment,
-            compact: monthly,
-            width: barWidth,
-            startVisible: !_utcInstant(span.appointment.start)
-                .isBefore(axis.first),
-            endVisible: !_utcInstant(span.appointment.end).isAfter(axis.cutoff),
+          child: Opacity(
+            opacity: moving ? 0 : 1,
+            child: _bar(
+              context,
+              span.appointment,
+              compact: monthly,
+              width: barWidth,
+              startVisible: !_utcInstant(span.appointment.start)
+                  .isBefore(axis.first),
+              endVisible: !_utcInstant(span.appointment.end)
+                  .isAfter(axis.cutoff),
+            ),
           ),
         ),
       );
@@ -612,24 +638,25 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
               ...bars,
               if (selection != null && interval != null)
                 Positioned(
-                  left: selection.left * cell,
+                  left: selection.left * cell + 1,
                   width: math.max(
                     1.0,
-                    (selection.right - selection.left) * cell,
+                    (selection.right - selection.left) * cell - 2,
                   ),
-                  top: 2,
-                  bottom: 2,
+                  top: 4 + activeLane * rowHeight,
+                  height: rowHeight - 4,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: tokens.accent.withValues(alpha: 0.18),
+                        color: tokens.accentSoft,
                         border: Border.all(color: tokens.accent, width: 2),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Align(
-                        alignment: Alignment.topLeft,
+                        alignment: Alignment.center,
                         child: Text(
-                          '${_time(context, interval.start)}–${_time(context, interval.end)}',
+                          _previewLabel(context, interval),
+                          textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: tokens.ink),
@@ -692,6 +719,17 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
         ),
       ),
     );
+  }
+
+  String _previewLabel(BuildContext context, PlannerInterval interval) {
+    if (_daily) {
+      return '${_time(context, interval.start)}–${_time(context, interval.end)}';
+    }
+    final local = MaterialLocalizations.of(context);
+    final start = civilDate(tz.TZDateTime.from(interval.start, widget.zone));
+    final end = civilDate(tz.TZDateTime.from(interval.end, widget.zone));
+    final first = local.formatShortMonthDay(start);
+    return start == end ? first : '$first – ${local.formatShortMonthDay(end)}';
   }
 
   String _time(BuildContext context, DateTime instant) =>

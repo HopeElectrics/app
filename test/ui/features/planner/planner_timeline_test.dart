@@ -54,6 +54,41 @@ Widget timeline({
 void main() {
   setUpAll(tz_data.initializeTimeZones);
 
+  for (final view in PlannerView.values) {
+    testWidgets('all overlapping appointments are reachable in $view', (
+      tester,
+    ) async {
+      final work = [
+        for (var i = 0; i < 30; i++)
+          job(
+            'Job $i',
+            '2026-12-28T08:${i.toString().padLeft(2, '0')}:00Z',
+            '2026-12-28T10:00:00Z',
+          ),
+      ];
+      final start = DateTime.utc(2026, 12, 28);
+      await tester.pumpWidget(
+        timeline(
+          view: view,
+          start: start,
+          end: addDays(start, view == PlannerView.daily ? 1 : 7),
+          jobs: work,
+          open: (_) {},
+        ),
+      );
+      final last = work
+          .map((item) => find.byKey(ValueKey(item.id)))
+          .reduce(
+            (a, b) => tester.getTopLeft(a).dy > tester.getTopLeft(b).dy ? a : b,
+          );
+      expect(last.hitTestable(), findsNothing);
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('overlapping daily appointments occupy separate rows', (
     tester,
   ) async {

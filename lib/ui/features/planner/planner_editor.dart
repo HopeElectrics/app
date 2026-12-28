@@ -29,6 +29,7 @@ class PlannerEditor extends StatefulWidget {
     required this.initialEnd,
     this.reschedule = false,
     this.appointment,
+    this.militaryTime,
   });
 
   final String companyId, currentUserId;
@@ -37,6 +38,7 @@ class PlannerEditor extends StatefulWidget {
   final tz.Location zone;
   final DateTime initialStart, initialEnd;
   final bool reschedule;
+  final bool? militaryTime;
   final PlannerAppointment? appointment;
 
   @override
@@ -324,6 +326,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
                             Divider(color: tokens.border),
                           ],
                           PlannerDateTimeFields(
+                            militaryTime: widget.militaryTime,
                             start: _start,
                             end: _end,
                             formatter: formatter,
@@ -485,11 +488,13 @@ class PlannerDateTimeFields extends StatelessWidget {
     required this.onChanged,
     this.formatter,
     this.enabled = true,
+    this.militaryTime,
   });
 
   final DateTime start, end;
   final Formatter? formatter;
   final bool enabled;
+  final bool? militaryTime;
   final void Function(DateTime, TimeOfDay, {required bool start}) onChanged;
 
   Widget _fields(
@@ -505,6 +510,7 @@ class PlannerDateTimeFields extends StatelessWidget {
         SizedBox(
           width: width,
           child: InDateField(
+            useThemeBorder: true,
             labelText: context.tr(
               start ? 'planner_start_date' : 'planner_end_date',
             ),
@@ -522,6 +528,7 @@ class PlannerDateTimeFields extends StatelessWidget {
           width: width,
           child: InTimeField(
             compact: false,
+            militaryTime: militaryTime,
             labelText: context.tr(
               start ? 'planner_start_time' : 'planner_end_time',
             ),

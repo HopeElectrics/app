@@ -33,6 +33,7 @@ class InTimeField extends StatefulWidget {
     this.focusNode,
     this.clearable = false,
     this.compact = true,
+    this.militaryTime,
   });
 
   /// The currently-set time-of-day. Null renders the placeholder hint.
@@ -70,6 +71,7 @@ class InTimeField extends StatefulWidget {
 
   /// Use standard form spacing when paired with a date field.
   final bool compact;
+  final bool? militaryTime;
 
   @override
   State<InTimeField> createState() => _InTimeFieldState();
@@ -113,7 +115,10 @@ class _InTimeFieldState extends State<InTimeField> {
     super.dispose();
   }
 
-  bool get _military => widget.formatter?.settings.enableMilitaryTime ?? true;
+  bool get _military =>
+      widget.militaryTime ??
+      widget.formatter?.settings.enableMilitaryTime ??
+      true;
 
   String _format(TimeOfDay? value) {
     if (value == null) return '';
@@ -169,6 +174,13 @@ class _InTimeFieldState extends State<InTimeField> {
       context: context,
       anchorPoint: foldAnchorPoint(context),
       initialTime: widget.value ?? TimeOfDay.now(),
+      builder: widget.militaryTime == null && widget.compact
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(alwaysUse24HourFormat: _military),
+              child: child!,
+            ),
     );
     if (picked == null) return;
     _externalText = _format(picked);

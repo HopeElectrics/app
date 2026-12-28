@@ -128,6 +128,8 @@ class LocalizationSettingsBody extends StatelessWidget {
                   value: host.settings.languageId,
                   items: languages,
                   displayString: (l) => l.name,
+                  searchTextOf: (l) => l.searchText,
+                  idleResults: languages.length,
                   idOf: (l) => l.id,
                   onChanged: (v) =>
                       host.updateSettings((s) => s.copyWith(languageId: v)),
