@@ -1,6 +1,7 @@
+import '../../../_localization_helper.dart';
+
 import 'dart:async';
 
-import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/features/planner/planner_data.dart';
 import 'package:admin/ui/features/planner/planner_timeline.dart';
@@ -32,7 +33,7 @@ Widget timeline({
   tz.Location? zone,
   Future<void> Function(PlannerAppointment, PlannerInterval)? change,
 }) => MaterialApp(
-  localizationsDelegates: const [Localization.delegate],
+  localizationsDelegates: const [SyncLocalizationDelegate()],
   theme: ThemeData(extensions: const [InTheme.light]),
   home: Scaffold(
     body: PlannerTimeline(

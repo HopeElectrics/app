@@ -1,4 +1,4 @@
-import 'package:admin/l10n/localization.dart';
+import '../../../_localization_helper.dart';
 
 import 'dart:convert';
 
@@ -78,9 +78,10 @@ class _Services extends Fake implements Services {
 void main() {
   setUpAll(tz_data.initializeTimeZones);
 
-  testWidgets(
-    'save a new appointment, reopen it, edit it and read the saved values',
-    (tester) async {
+  for (final dark in [false, true]) {
+    testWidgets('create, edit and reload a Planner appointment (dark: $dark)', (
+      tester,
+    ) async {
       final zone = tz.getLocation('Europe/Bucharest');
       final start = tz.TZDateTime(zone, 2026, 12, 27);
       final end = tz.TZDateTime(zone, 2026, 12, 28, 1);
@@ -130,10 +131,10 @@ void main() {
         Provider<Services>.value(
           value: _Services(),
           child: MaterialApp(
-            localizationsDelegates: const [Localization.delegate],
+            localizationsDelegates: const [SyncLocalizationDelegate()],
             theme: ThemeData(
-              brightness: Brightness.dark,
-              extensions: const [InTheme.dark],
+              brightness: dark ? Brightness.dark : Brightness.light,
+              extensions: [dark ? InTheme.dark : InTheme.light],
             ),
             home: Scaffold(
               body: Builder(
@@ -237,6 +238,6 @@ void main() {
       expect(refreshed.start.isAtSameMomentAs(start), isTrue);
       expect(refreshed.end.isAtSameMomentAs(end), isTrue);
       expect(tester.takeException(), isNull);
-    },
-  );
+    });
+  }
 }

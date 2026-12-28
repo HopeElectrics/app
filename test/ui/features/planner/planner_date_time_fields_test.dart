@@ -1,4 +1,5 @@
-import 'package:admin/l10n/localization.dart';
+import '../../../_localization_helper.dart';
+
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/features/planner/planner_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,7 @@ void main() {
         TimeOfDay? changed;
         await tester.pumpWidget(
           MaterialApp(
-            localizationsDelegates: const [Localization.delegate],
+            localizationsDelegates: const [SyncLocalizationDelegate()],
             theme: theme,
             home: Scaffold(
               body: Center(
