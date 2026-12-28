@@ -94,7 +94,11 @@ void main() {
           httpClient: MockClient((request) async {
             Object data;
             if (request.url.path.endsWith('/options')) {
-              data = {'project_id': [], 'quote_id': [], 'task_id': []};
+              data = const <String, List<Object>>{
+                'project_id': [],
+                'quote_id': [],
+                'task_id': [],
+              };
             } else if (request.method == 'GET') {
               data = records;
             } else {
@@ -187,8 +191,20 @@ void main() {
       expect(find.byType(PlannerEditor), findsNothing);
       expect(records.single['starts_at'], start.toUtc().toIso8601String());
 
+      records.single['project_id'] = 'historical-project';
       item = (await api.appointments(start, end)).single;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(380, 470);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
       await open();
+      final saveY = tester.getCenter(find.text('Save appointment')).dy;
+      await tester.ensureVisible(field('End time'));
+      await tester.pumpAndSettle();
+      expect(field('End time').hitTestable(), findsOneWidget);
+      expect(tester.getCenter(find.text('Save appointment')).dy, saveY);
+      await tester.ensureVisible(field('Work description'));
       await tester.enterText(
         field('Work description'),
         'Electrical inspection',
@@ -196,6 +212,9 @@ void main() {
       await tester.tap(find.text('Save appointment'));
       await tester.pumpAndSettle();
       expect(writes.last.method, 'PUT');
+      final edit = jsonDecode(writes.last.body) as Map<String, dynamic>;
+      expect(edit.containsKey('project_id'), isFalse);
+      expect(records.single['project_id'], 'historical-project');
       expect(find.byType(PlannerEditor), findsNothing);
       final refreshed = (await api.appointments(start, end)).single;
       expect(refreshed.description, 'Electrical inspection');

@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import 'planner_data.dart';
-import 'planner_editor.dart';
-import 'planner_timeline.dart';
+import 'package:admin/ui/features/planner/planner_data.dart';
+import 'package:admin/ui/features/planner/planner_editor.dart';
+import 'package:admin/ui/features/planner/planner_timeline.dart';
 
 class PlannerScreen extends StatelessWidget {
   const PlannerScreen({super.key});
@@ -21,8 +21,9 @@ class PlannerScreen extends StatelessWidget {
       valueListenable: services.auth.session,
       builder: (context, session, _) {
         final companyId = session?.currentCompanyId;
-        if (companyId == null || companyId.isEmpty)
+        if (companyId == null || companyId.isEmpty) {
           return const SizedBox.shrink();
+        }
         return _CompanyPlanner(
           key: ValueKey(companyId),
           companyId: companyId,
@@ -109,7 +110,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     bool reschedule = false,
   }) async {
     final now = tz.TZDateTime.now(_zone);
-    final hour = _date == civilDate(now) ? now.hour + 1 : 8;
+    final hour = _date == civilDate(now)
+        ? (now.hour + 1).clamp(0, 23).toInt()
+        : 8;
     final start =
         interval?.start ??
         tz.TZDateTime(_zone, _date.year, _date.month, _date.day, hour);
@@ -143,8 +146,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     if (!_isCurrentCompany()) return;
     try {
       await save();
-      if (mounted && _isCurrentCompany())
+      if (mounted && _isCurrentCompany()) {
         setState(() => _appointments = _load());
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -185,8 +189,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
             ],
           ),
         );
-        if (mounted && confirm == true)
+        if (mounted && confirm == true) {
           await _persist(() => widget.api.delete(item.id));
+        }
     }
   }
 
@@ -288,22 +293,32 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                                 ),
                               ],
                             ),
-                            DropdownButton<String>(
-                              value: _assignee ?? '',
-                              onChanged: (id) => setState(
-                                () => _assignee = id == '' ? null : id,
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: '',
-                                  child: Text('All assigned users'),
+                            SizedBox(
+                              width: 176,
+                              child: DropdownButton<String>(
+                                isExpanded: true,
+                                value: _assignee ?? '',
+                                onChanged: (id) => setState(
+                                  () => _assignee = id == '' ? null : id,
                                 ),
-                                for (final user in _users)
-                                  DropdownMenuItem(
-                                    value: user.id,
-                                    child: Text(user.label),
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: '',
+                                    child: Text(
+                                      'All assigned users',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                              ],
+                                  for (final user in _users)
+                                    DropdownMenuItem(
+                                      value: user.id,
+                                      child: Text(
+                                        user.label,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ],
                         );

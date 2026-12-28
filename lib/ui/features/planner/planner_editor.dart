@@ -14,8 +14,8 @@ import 'package:provider/provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
-import 'planner_appointment_menu.dart';
-import 'planner_data.dart';
+import 'package:admin/ui/features/planner/planner_appointment_menu.dart';
+import 'package:admin/ui/features/planner/planner_data.dart';
 
 class PlannerEditor extends StatefulWidget {
   const PlannerEditor({
@@ -104,8 +104,9 @@ class _PlannerEditorState extends State<PlannerEditor> {
         existing.month == date.month &&
         existing.day == date.day &&
         existing.hour == time.hour &&
-        existing.minute == time.minute)
+        existing.minute == time.minute) {
       return;
+    }
     final chosen = tz.TZDateTime(
       widget.zone,
       date.year,
@@ -151,17 +152,25 @@ class _PlannerEditorState extends State<PlannerEditor> {
       );
       return;
     }
+    final item = widget.appointment;
+    final originalReferences = {
+      'project_id': item?.projectId,
+      'quote_id': item?.quoteId,
+      'task_id': item?.taskId,
+    };
     await _submit(
       () => widget.api.save(_id, {
-        'client_id': _clientId,
-        'assigned_user_id': _assignee,
-        ..._references,
+        if (_clientId != item?.clientId) 'client_id': _clientId,
+        if (_assignee != item?.assignedUserId) 'assigned_user_id': _assignee,
+        for (final reference in _references.entries)
+          if (reference.value != originalReferences[reference.key])
+            reference.key: reference.value,
         'description': _description.text.trim(),
         'starts_at': _start.toUtc().toIso8601String(),
         'ends_at': _end.toUtc().toIso8601String(),
         'confirmation_status': _confirmation.code,
-        if (widget.appointment == null) 'completed': false,
-      }, create: widget.appointment == null),
+        if (item == null) 'completed': false,
+      }, create: item == null),
     );
   }
 
@@ -425,7 +434,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
           ('quote_id', context.tr('quote')),
           ('task_id', context.tr('task')),
         ])
-          if ((data[key] as List).isNotEmpty)
+          if ((data[key] as List<dynamic>).isNotEmpty)
             _choiceField(
               label,
               plannerChoices(data[key]),
@@ -474,8 +483,9 @@ class PlannerDateTimeFields extends StatelessWidget {
             formatter: formatter,
             enabled: enabled,
             onChanged: (date) {
-              if (date != null)
+              if (date != null) {
                 onChanged(date, TimeOfDay.fromDateTime(value), start: start);
+              }
             },
           ),
         ),

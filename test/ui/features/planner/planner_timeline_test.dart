@@ -261,10 +261,7 @@ void main() {
           open: (_) {},
         ),
       );
-      expect(
-        tester.getCenter(bar).dx,
-        closeTo(800 / 14, 0.1),
-      );
+      expect(tester.getCenter(bar).dx, closeTo(800 / 14, 0.1));
       expect(tester.getSize(bar).width, closeTo(800 / 7 - 2, 0.1));
 
       await tester.pumpWidget(
@@ -281,14 +278,8 @@ void main() {
       expect(bar, findsNWidgets(2));
       expect(tester.getSize(bar.first).width, closeTo(800 / 7 - 2, 0.1));
       expect(tester.getSize(bar.last).width, closeTo(800 / 7 - 2, 0.1));
-      expect(
-        tester.getCenter(bar.first).dx,
-        closeTo(800 * 6.5 / 7, 0.1),
-      );
-      expect(
-        tester.getCenter(bar.last).dx,
-        closeTo(800 / 14, 0.1),
-      );
+      expect(tester.getCenter(bar.first).dx, closeTo(800 * 6.5 / 7, 0.1));
+      expect(tester.getCenter(bar.last).dx, closeTo(800 / 14, 0.1));
     },
   );
 

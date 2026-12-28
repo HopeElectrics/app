@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:admin/app/design_tokens.dart';
@@ -7,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'planner_appointment_menu.dart';
-import 'planner_data.dart';
+import 'package:admin/ui/features/planner/planner_appointment_menu.dart';
+import 'package:admin/ui/features/planner/planner_data.dart';
 
 DateTime civilDate(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day);
@@ -39,9 +40,10 @@ class _GridAxis {
       : end.difference(start).inDays.toDouble();
 
   double _position(DateTime instant, {bool end = false}) {
-    if (daily)
+    if (daily) {
       return instant.difference(first).inMicroseconds /
           Duration.microsecondsPerHour;
+    }
     // The end boundary is exclusive. A job ending at midnight does not
     // occupy the following calendar cell.
     final included = end
@@ -64,11 +66,12 @@ class _GridAxis {
   }
 
   DateTime slot(double position) {
-    if (!daily)
+    if (!daily) {
       return addDays(
         start,
         position.floor().clamp(0, length.toInt() - 1).toInt(),
       );
+    }
     final offset = Duration(minutes: (position * 4).round() * 15);
     final instant = first.add(offset);
     return instant.isAfter(cutoff) ? cutoff : instant;
@@ -293,7 +296,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     if (_saving) return;
     if (_anchor != null && _dragged == null) {
       _track(position);
-      _finish();
+      unawaited(_finish());
     } else if (item != null) {
       widget.onOpen(item);
     } else {
@@ -314,7 +317,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
   }
 
   void _endDrag() {
-    if (_dragging) _finish();
+    if (_dragging) unawaited(_finish());
   }
 
   Future<void> _finish() async {
@@ -334,11 +337,12 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
       try {
         await widget.onScheduleChanged!(item, interval);
       } finally {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _pending = null;
             _saving = false;
           });
+        }
       }
     }
   }
@@ -501,7 +505,9 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
                         if (!weekdaysOnly)
                           Text(
                             datesOnly
-                                ? '${addDays(axis.start, i).day}'
+                                ? local.formatDecimal(
+                                    addDays(axis.start, i).day,
+                                  )
                                 : local.formatShortMonthDay(
                                     addDays(axis.start, i),
                                   ),
@@ -537,12 +543,13 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     final spans = <_Span>[];
     for (final appointment in widget.appointments) {
       final span = axis.span((start: appointment.start, end: appointment.end));
-      if (span != null)
+      if (span != null) {
         spans.add((
           appointment: appointment,
           left: span.left,
           right: span.right,
         ));
+      }
     }
     spans.sort((a, b) => a.left.compareTo(b.left));
     final laneEnds = <double>[];

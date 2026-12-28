@@ -1,7 +1,7 @@
 import 'package:admin/app/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'planner_data.dart';
+import 'package:admin/ui/features/planner/planner_data.dart';
 
 List<PopupMenuEntry<PlannerAction>> plannerActions(
   PlannerAppointment appointment, {
