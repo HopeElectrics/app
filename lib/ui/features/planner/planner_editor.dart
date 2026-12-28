@@ -116,7 +116,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
       time.minute,
     );
     if (chosen.hour != time.hour || chosen.minute != time.minute) {
-      setState(() => _error = 'That time is skipped when the clocks change.');
+      setState(() => _error = context.tr('planner_clock_gap'));
       return;
     }
     setState(() {
@@ -137,13 +137,11 @@ class _PlannerEditorState extends State<PlannerEditor> {
         (_clientId == null ||
             _assignee == null ||
             _description.text.trim().isEmpty)) {
-      setState(
-        () => _error = 'Select a customer and assigned user, and enter a work description.',
-      );
+      setState(() => _error = context.tr('planner_required_fields'));
       return;
     }
     if (_end.microsecondsSinceEpoch <= _start.microsecondsSinceEpoch) {
-      setState(() => _error = 'The end must be after the start.');
+      setState(() => _error = context.tr('planner_invalid_range'));
       return;
     }
     if (widget.reschedule) {
@@ -194,7 +192,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
         _busy = false;
         _error = error is ValidationException
             ? error.fieldErrors.values.expand((messages) => messages).join('\n')
-            : 'Could not update the Planner. Please try again.';
+            : context.tr('planner_save_error');
       });
     }
   }
@@ -248,12 +246,12 @@ class _PlannerEditorState extends State<PlannerEditor> {
                     Expanded(
                       child: Text(
                         widget.reschedule
-                            ? 'Reschedule appointment'
+                            ? context.tr('planner_reschedule_title')
                             : widget.appointment == null
-                            ? 'New appointment'
+                            ? context.tr('planner_new')
                             : _editable
-                            ? 'Edit appointment'
-                            : 'Appointment',
+                            ? context.tr('planner_edit')
+                            : context.tr('planner_appointment'),
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -261,9 +259,10 @@ class _PlannerEditorState extends State<PlannerEditor> {
                         !widget.reschedule &&
                         widget.appointment != null)
                       PopupMenuButton<PlannerAction>(
-                        tooltip: 'Appointment actions',
+                        tooltip: context.tr('planner_actions'),
                         onSelected: (action) => Navigator.pop(context, action),
                         itemBuilder: (_) => plannerActions(
+                          context,
                           widget.appointment!,
                           includeEdit: false,
                         ),
@@ -301,22 +300,22 @@ class _PlannerEditorState extends State<PlannerEditor> {
                             else
                               Text(widget.appointment!.clientName),
                             LabeledField(
-                              label: 'Work description',
+                              label: context.tr('planner_description'),
                               child: TextField(
                                 controller: _description,
                                 readOnly: !enabled,
                                 maxLines: 2,
                                 minLines: 1,
                                 maxLength: 1000,
-                                decoration: const InputDecoration(
-                                  labelText: 'Work description',
+                                decoration: InputDecoration(
+                                  labelText: context.tr('planner_description'),
                                   counterText: '',
                                 ),
                               ),
                             ),
                             if (_editable)
                               _choiceField(
-                                'Assigned user',
+                                context.tr('planner_assignee'),
                                 widget.users,
                                 _assignee,
                                 (id) => setState(() => _assignee = id),
@@ -331,15 +330,32 @@ class _PlannerEditorState extends State<PlannerEditor> {
                             enabled: enabled,
                             onChanged: _setDateTime,
                           ),
+                          if (_end.microsecondsSinceEpoch >
+                              _start.microsecondsSinceEpoch)
+                            Text(
+                              context.tr('planner_duration', {
+                                'value': formatDuration(
+                                  Duration(
+                                    microseconds:
+                                        _end.microsecondsSinceEpoch -
+                                        _start.microsecondsSinceEpoch,
+                                  ),
+                                  showSeconds: false,
+                                ),
+                              }),
+                              style: theme.textTheme.bodySmall,
+                            ),
                           if (!widget.reschedule)
                             LabeledField(
-                              label: 'Customer confirmation',
+                              label: context.tr('planner_confirmation'),
                               child:
                                   DropdownButtonFormField<ConfirmationStatus>(
                                     initialValue: _confirmation,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Customer confirmation',
+                                    decoration: InputDecoration(
+                                      labelText: context.tr(
+                                        'planner_confirmation',
+                                      ),
                                     ),
                                     items: [
                                       for (final status
@@ -359,7 +375,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
                                               ),
                                               Expanded(
                                                 child: Text(
-                                                  status.label,
+                                                  context.tr(status.labelKey),
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                 ),
@@ -401,7 +417,11 @@ class _PlannerEditorState extends State<PlannerEditor> {
                     if (_editable)
                       FilledButton(
                         onPressed: _busy ? null : _save,
-                        child: Text(_busy ? 'Saving…' : 'Save appointment'),
+                        child: Text(
+                          _busy
+                              ? context.tr('planner_saving')
+                              : context.tr('planner_save'),
+                        ),
                       ),
                   ],
                 ),
@@ -424,7 +444,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
           onPressed: () => setState(
             () => _options = widget.api.options(clientId: _clientId),
           ),
-          child: const Text('Retry loading references'),
+          child: Text(context.tr('planner_retry_references')),
         );
       }
       final data = snapshot.data!;
@@ -447,7 +467,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
           : ExpansionTile(
               dense: true,
               tilePadding: EdgeInsets.zero,
-              title: const Text('Related records'),
+              title: Text(context.tr('planner_related')),
               children: fields,
             );
     },
@@ -469,8 +489,12 @@ class PlannerDateTimeFields extends StatelessWidget {
   final bool enabled;
   final void Function(DateTime, TimeOfDay, {required bool start}) onChanged;
 
-  Widget _fields(DateTime value, double width, {required bool start}) {
-    final label = start ? 'Start' : 'End';
+  Widget _fields(
+    BuildContext context,
+    DateTime value,
+    double width, {
+    required bool start,
+  }) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -478,7 +502,9 @@ class PlannerDateTimeFields extends StatelessWidget {
         SizedBox(
           width: width,
           child: InDateField(
-            labelText: '$label date',
+            labelText: context.tr(
+              start ? 'planner_start_date' : 'planner_end_date',
+            ),
             value: DateTime(value.year, value.month, value.day),
             formatter: formatter,
             enabled: enabled,
@@ -492,7 +518,9 @@ class PlannerDateTimeFields extends StatelessWidget {
         SizedBox(
           width: width,
           child: InTimeField(
-            labelText: '$label time',
+            labelText: context.tr(
+              start ? 'planner_start_time' : 'planner_end_time',
+            ),
             value: TimeOfDay.fromDateTime(value),
             formatter: formatter,
             enabled: enabled,
@@ -514,8 +542,8 @@ class PlannerDateTimeFields extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          _fields(start, width, start: true),
-          _fields(end, width, start: false),
+          _fields(context, start, width, start: true),
+          _fields(context, end, width, start: false),
         ],
       );
     },

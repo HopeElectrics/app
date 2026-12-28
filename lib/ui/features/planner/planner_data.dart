@@ -4,14 +4,14 @@ import 'package:uuid/uuid.dart';
 enum PlannerView { daily, weekly, monthly }
 
 enum ConfirmationStatus {
-  notSent('not_sent', 'Not sent'),
-  awaiting('awaiting', 'Awaiting confirmation'),
-  confirmed('confirmed', 'Confirmed'),
-  declined('declined', 'Declined');
+  notSent('not_sent', 'planner_not_sent'),
+  awaiting('awaiting', 'planner_awaiting'),
+  confirmed('confirmed', 'planner_confirmed'),
+  declined('declined', 'planner_declined');
 
-  const ConfirmationStatus(this.code, this.label);
+  const ConfirmationStatus(this.code, this.labelKey);
   final String code;
-  final String label;
+  final String labelKey;
 }
 
 typedef PlannerInterval = ({DateTime start, DateTime end});

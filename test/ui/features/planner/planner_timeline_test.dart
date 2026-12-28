@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/features/planner/planner_data.dart';
 import 'package:admin/ui/features/planner/planner_timeline.dart';
@@ -29,6 +32,7 @@ Widget timeline({
   tz.Location? zone,
   Future<void> Function(PlannerAppointment, PlannerInterval)? change,
 }) => MaterialApp(
+  localizationsDelegates: const [Localization.delegate],
   theme: ThemeData(extensions: const [InTheme.light]),
   home: Scaffold(
     body: PlannerTimeline(
@@ -282,6 +286,42 @@ void main() {
       expect(tester.getCenter(bar.last).dx, closeTo(800 / 14, 0.1));
     },
   );
+
+  testWidgets('a failed save clears the preview and retains the original bar', (
+    tester,
+  ) async {
+    final work = job('Alpha', '2026-12-28T08:00:00Z', '2026-12-28T10:00:00Z');
+    final response = Completer<void>();
+    await tester.pumpWidget(
+      timeline(
+        view: PlannerView.daily,
+        start: DateTime.utc(2026, 12, 28),
+        end: DateTime.utc(2026, 12, 29),
+        jobs: [work],
+        open: (_) {},
+        change: (_, _) async {
+          try {
+            await response.future;
+          } on StateError {
+            // The screen reports the failed API request and leaves its data intact.
+          }
+        },
+      ),
+    );
+    final bar = find.byKey(ValueKey(work.id));
+    final oldPosition = tester.getRect(bar);
+    await tester.dragFrom(
+      oldPosition.centerLeft + const Offset(45, 0),
+      const Offset(66, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(find.text('09:00–11:00'), findsOneWidget);
+    response.completeError(StateError('Save failed'));
+    await tester.pumpAndSettle();
+    expect(find.text('09:00–11:00'), findsNothing);
+    expect(tester.getRect(bar), oldPosition);
+  });
 
   test('company midnight follows daylight saving changes', () {
     final zone = tz.getLocation('Europe/Bucharest');

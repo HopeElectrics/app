@@ -1,3 +1,6 @@
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/utils/formatting.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -355,7 +358,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     final action = await showMenu<PlannerAction>(
       context: context,
       position: RelativeRect.fromSize(point & Size.zero, overlay.size),
-      items: plannerActions(item),
+      items: plannerActions(context, item),
     );
     if (mounted && action != null) widget.onAction!(item, action);
   }
@@ -449,7 +452,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
               bottom: 14,
               child: FilledButton.tonal(
                 onPressed: _clear,
-                child: const Text('Cancel selection'),
+                child: Text(context.tr('planner_cancel_selection')),
               ),
             ),
         ],
@@ -708,6 +711,12 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     final tokens = context.inTheme;
     final color = plannerStatusColor(context, item.confirmation);
     final times = '${_time(context, item.start)}–${_time(context, item.end)}';
+    final duration = context.tr('planner_duration', {
+      'value': formatDuration(
+        item.end.difference(item.start),
+        showSeconds: false,
+      ),
+    });
     final title = item.clientName.isEmpty ? item.description : item.clientName;
     final draggable = item.canEdit && widget.onScheduleChanged != null;
     final edge = math.min(10.0, width / 4);
@@ -715,7 +724,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
         item.canEdit && widget.onAction != null && width >= 78;
     return Tooltip(
       message:
-          '$title · ${item.description}\n$times · ${item.confirmation.label}',
+          '$title · ${item.description}\n$times · $duration · ${context.tr(item.confirmation.labelKey)}',
       child: Material(
         color: Color.alphaBlend(
           color.withValues(alpha: item.completed ? 0.10 : 0.23),
@@ -799,10 +808,10 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
                   SizedBox(
                     width: 26,
                     child: PopupMenuButton<PlannerAction>(
-                      tooltip: 'Appointment actions',
+                      tooltip: context.tr('planner_actions'),
                       padding: EdgeInsets.zero,
                       iconSize: 16,
-                      itemBuilder: (_) => plannerActions(item),
+                      itemBuilder: (_) => plannerActions(context, item),
                       onSelected: (action) => widget.onAction!(item, action),
                     ),
                   ),

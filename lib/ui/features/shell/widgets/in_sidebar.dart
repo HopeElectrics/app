@@ -1177,7 +1177,7 @@ class _InSidebarState extends State<InSidebar> {
         compact: compact,
         touch: touch,
         tile: tile,
-        labelKey: 'Planner',
+        labelKey: 'planner_title',
         icon: Icons.calendar_month_outlined,
         kind: FixedBranchKind.planner,
       ),

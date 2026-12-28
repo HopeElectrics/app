@@ -152,9 +152,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save the appointment. Please try again.'),
-          ),
+          SnackBar(content: Text(context.tr('planner_change_error'))),
         );
       }
     }
@@ -173,10 +171,8 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Delete appointment?'),
-            content: const Text(
-              'This removes the appointment from the Planner.',
-            ),
+            title: Text(context.tr('planner_delete_title')),
+            content: Text(context.tr('planner_delete_message')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -210,7 +206,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
       drawer: showDrawer ? const AppDrawer() : null,
       appBar: AppBar(
         leading: showDrawer ? const DrawerHamburger() : null,
-        title: const Text('Planner'),
+        title: Text(context.tr('planner_title')),
       ),
       body: FutureBuilder<void>(
         future: _ready,
@@ -220,7 +216,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
           }
           if (snapshot.hasError) {
             return _error(
-              'Could not open Planner. Retry',
+              context.tr('planner_open_error'),
               () => setState(() => _ready = _initialize()),
             );
           }
@@ -251,18 +247,18 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                           children: [
                             SegmentedButton<PlannerView>(
                               showSelectedIcon: false,
-                              segments: const [
+                              segments: [
                                 ButtonSegment(
                                   value: PlannerView.daily,
-                                  label: Text('Daily'),
+                                  label: Text(context.tr('planner_daily')),
                                 ),
                                 ButtonSegment(
                                   value: PlannerView.weekly,
-                                  label: Text('Weekly'),
+                                  label: Text(context.tr('planner_weekly')),
                                 ),
                                 ButtonSegment(
                                   value: PlannerView.monthly,
-                                  label: Text('Monthly'),
+                                  label: Text(context.tr('planner_monthly')),
                                 ),
                               ],
                               selected: {_view},
@@ -275,7 +271,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'Previous period',
+                                  tooltip: context.tr(
+                                    'planner_previous_period',
+                                  ),
                                   onPressed: () => _move(-1),
                                   icon: const Icon(Icons.chevron_left),
                                 ),
@@ -287,7 +285,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                                   child: Text(context.tr('today')),
                                 ),
                                 IconButton(
-                                  tooltip: 'Next period',
+                                  tooltip: context.tr('planner_next_period'),
                                   onPressed: () => _move(1),
                                   icon: const Icon(Icons.chevron_right),
                                 ),
@@ -302,10 +300,10 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                                   () => _assignee = id == '' ? null : id,
                                 ),
                                 items: [
-                                  const DropdownMenuItem(
+                                  DropdownMenuItem(
                                     value: '',
                                     child: Text(
-                                      'All assigned users',
+                                      context.tr('planner_all_users'),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -326,7 +324,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                         final create = FilledButton.icon(
                           onPressed: _open,
                           icon: const Icon(Icons.add),
-                          label: const Text('New appointment'),
+                          label: Text(context.tr('planner_new')),
                         );
                         if (toolbar.maxWidth < 630) {
                           return Column(
@@ -376,7 +374,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                           }
                           if (snapshot.hasError) {
                             return _error(
-                              'Could not load appointments. Retry',
+                              context.tr('planner_load_error'),
                               () => setState(() => _appointments = _load()),
                             );
                           }

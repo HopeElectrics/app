@@ -15,7 +15,6 @@ import 'package:admin/app/lock_after_inactivity_controller.dart';
 import 'package:admin/app/accent_color_controller.dart';
 import 'package:admin/app/after_saving_controller.dart';
 import 'package:admin/app/print_after_saving_controller.dart';
-import 'package:admin/app/app_locale_resolver.dart';
 import 'package:admin/app/appearance_sync_controller.dart';
 import 'package:admin/app/company_label_overrides.dart';
 import 'package:admin/app/downloads_folder_controller.dart';
@@ -418,7 +417,6 @@ class Services implements SidebarBadgeContext {
     required this.listColumnWidths,
     required this.lineItemHiddenColumns,
     required this.keyboardShortcuts,
-    required this.appLocale,
     required this.companyLabels,
     required this.confirmActions,
     required this.statusTabs,
@@ -799,7 +797,7 @@ class Services implements SidebarBadgeContext {
   final AccentColorController accentColor;
 
   /// Device-local app-language override (Settings → User Details →
-  /// Preferences). Drives [appLocale] as the top-priority input.
+  /// Preferences). A null value follows the device language.
   final LocaleController locale;
 
   /// Device-local UI text-scale override (Settings → Device Settings). Merged
@@ -827,10 +825,6 @@ class Services implements SidebarBadgeContext {
   /// hint bar, and the `?` help dialog. A device preference, like [theme] /
   /// [textScale] — and, like them, it survives a sign-out.
   final KeyboardShortcutsController keyboardShortcuts;
-
-  /// The locale `MaterialApp.locale` actually binds to — resolves the device
-  /// override over the active company's `settings.language_id` (React parity).
-  final AppLocaleResolver appLocale;
 
   /// The active company's Custom Labels as the app's strings read them —
   /// carried to `Localization.of` by the `CompanyLabelsScope` in `main.dart`.
@@ -2090,12 +2084,9 @@ class Services implements SidebarBadgeContext {
       onEnqueued: kickDrain,
       // Drop the memoized per-company Formatter after a settings write so a
       // Date Format / currency / decimal-separator change takes effect
-      // without a logout/restart. Also recompute the app locale so a
-      // Localization → Language change re-localizes the app on save (React
-      // parity) without waiting for the next login/refresh.
+      // without a logout/restart.
       onSettingsWritten: (companyId) {
         services.invalidateFormatter(companyId);
-        services.appLocale.onSettingsWritten();
         // Re-WARM, not invalidate: the settings mirror is a first-frame seed,
         // so clearing it would guarantee the layout jump it exists to prevent.
         // This fires after the `updateCompany` transaction commits, so the
@@ -2427,19 +2418,10 @@ class Services implements SidebarBadgeContext {
       prefs: devicePrefs,
     );
     final keyboardShortcuts = KeyboardShortcutsController(prefs: devicePrefs);
-    // Resolves the UI locale: device override → active company's
-    // settings.language_id → English. Listens to the override + auth.session,
-    // and is recomputed on settings save via the onSettingsWritten hook above.
-    final appLocale = AppLocaleResolver(
-      override: locale,
-      auth: auth,
-      statics: statics,
-      db: db,
-    );
     final companyLabels = CompanyLabelOverrides(
       auth: auth,
       company: companyRepo,
-      appLocale: appLocale,
+      appLocale: locale,
       statics: statics,
     );
     final confirmActions = ConfirmActionsController(prefs: devicePrefs);
@@ -2927,7 +2909,6 @@ class Services implements SidebarBadgeContext {
       listColumnWidths: listColumnWidths,
       lineItemHiddenColumns: lineItemHiddenColumns,
       keyboardShortcuts: keyboardShortcuts,
-      appLocale: appLocale,
       companyLabels: companyLabels,
       confirmActions: confirmActions,
       statusTabs: statusTabs,

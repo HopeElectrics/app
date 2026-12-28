@@ -1,3 +1,5 @@
+import 'package:admin/l10n/localization.dart';
+
 import 'dart:convert';
 
 import 'package:admin/app/design_tokens.dart';
@@ -128,6 +130,7 @@ void main() {
         Provider<Services>.value(
           value: _Services(),
           child: MaterialApp(
+            localizationsDelegates: const [Localization.delegate],
             theme: ThemeData(
               brightness: Brightness.dark,
               extensions: const [InTheme.dark],
@@ -165,6 +168,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Save appointment').hitTestable(), findsOneWidget);
         expect(find.text('Europe/Bucharest'), findsNothing);
+        expect(find.text('Duration: 25:00'), findsOneWidget);
         expect(field('Address'), findsNothing);
         expect(
           tester.getTopLeft(field('client')).dy,
@@ -204,6 +208,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(field('End time').hitTestable(), findsOneWidget);
       expect(tester.getCenter(find.text('Save appointment')).dy, saveY);
+      await tester.ensureVisible(field('End date'));
+      await tester.enterText(field('End date'), '2026-12-26');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save appointment'));
+      await tester.pumpAndSettle();
+      expect(find.text('The end must be after the start.'), findsOneWidget);
+      expect(writes, hasLength(1));
+      await tester.ensureVisible(field('End date'));
+      await tester.enterText(field('End date'), '2026-12-28');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(field('Work description'));
       await tester.enterText(
         field('Work description'),

@@ -1,28 +1,34 @@
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/ui/features/planner/planner_data.dart';
 
 List<PopupMenuEntry<PlannerAction>> plannerActions(
+  BuildContext context,
   PlannerAppointment appointment, {
   bool includeEdit = true,
 }) => [
   if (includeEdit)
-    const PopupMenuItem(
+    PopupMenuItem(
       value: PlannerAction.edit,
-      child: Text('Edit appointment'),
+      child: Text(context.tr('planner_edit')),
     ),
-  const PopupMenuItem(
+  PopupMenuItem(
     value: PlannerAction.reschedule,
-    child: Text('Reschedule'),
+    child: Text(context.tr('planner_reschedule')),
   ),
   PopupMenuItem(
     value: PlannerAction.completion,
-    child: Text(appointment.completed ? 'Reopen' : 'Mark as completed'),
+    child: Text(
+      appointment.completed
+          ? context.tr('planner_reopen')
+          : context.tr('planner_complete'),
+    ),
   ),
-  const PopupMenuItem(
+  PopupMenuItem(
     value: PlannerAction.delete,
-    child: Text('Delete appointment'),
+    child: Text(context.tr('planner_delete')),
   ),
 ];
 
