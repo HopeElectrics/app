@@ -460,22 +460,19 @@ class _PlannerEditorState extends State<PlannerEditor> {
           ('quote_id', context.tr('quote')),
           ('task_id', context.tr('task')),
         ])
-          if ((data[key] as List<dynamic>).isNotEmpty)
-            _choiceField(
-              label,
-              plannerChoices(data[key]),
-              _references[key],
-              (id) => setState(() => _references[key] = id),
-            ),
+          _choiceField(
+            label,
+            plannerChoices(data[key]),
+            _references[key],
+            (id) => setState(() => _references[key] = id),
+          ),
       ];
-      return fields.isEmpty
-          ? const SizedBox.shrink()
-          : ExpansionTile(
-              dense: true,
-              tilePadding: EdgeInsets.zero,
-              title: Text(context.tr('planner_related')),
-              children: fields,
-            );
+      return ExpansionTile(
+        dense: true,
+        tilePadding: EdgeInsets.zero,
+        title: Text(context.tr('planner_related')),
+        children: fields,
+      );
     },
   );
 }
