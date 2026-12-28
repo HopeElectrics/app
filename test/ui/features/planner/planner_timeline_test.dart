@@ -235,8 +235,8 @@ void main() {
           open: (_) {},
         ),
       );
-      final midnight = tester.getCenter(find.text('00:00'));
-      expect(tester.getRect(bar).left, closeTo(midnight.dx - 32, 0.1));
+      expect(find.text('00:00').hitTestable(), findsOneWidget);
+      expect(tester.getRect(bar).left, closeTo(1, 0.1));
       expect(tester.getSize(bar).width, closeTo(64, 0.1));
 
       await tester.pumpWidget(

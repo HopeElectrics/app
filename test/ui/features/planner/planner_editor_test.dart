@@ -53,6 +53,15 @@ class _Clients extends Fake implements ClientRepository {
     Map<String, Set<String>> extraFilters = const {},
     String? badgeModeId,
   }) => Stream.value([client]);
+  @override
+  Future<bool> ensurePageLoaded({
+    required String companyId,
+    required int page,
+    String? search,
+    Set<EntityState> states = const {EntityState.active},
+    Map<String, Set<String>> extraFilters = const {},
+    bool ignoreCursor = false,
+  }) async => true;
 }
 
 class _Services extends Fake implements Services {
