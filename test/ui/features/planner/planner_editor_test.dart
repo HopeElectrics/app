@@ -172,7 +172,7 @@ void main() {
         expect(find.text('Duration: 25:00'), findsOneWidget);
         expect(field('Address'), findsNothing);
         expect(
-          tester.getTopLeft(field('client')).dy,
+          tester.getTopLeft(field('Client')).dy,
           lessThan(tester.getTopLeft(field('Work description')).dy),
         );
         expect(
@@ -182,7 +182,7 @@ void main() {
       }
 
       await open();
-      await tester.enterText(field('client'), 'Rox');
+      await tester.enterText(field('Client'), 'Rox');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Roxy').last);
       await tester.pumpAndSettle();

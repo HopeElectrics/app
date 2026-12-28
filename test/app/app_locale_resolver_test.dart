@@ -15,7 +15,7 @@ import 'package:admin/l10n/supported_locales.dart';
 
 class _Auth implements AuthRepository {
   @override
-  final session = ValueNotifier<AuthSession?>(null);
+  final ValueNotifier<AuthSession?> session = ValueNotifier(null);
 
   @override
   Object? noSuchMethod(Invocation invocation) =>
