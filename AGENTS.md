@@ -37,3 +37,9 @@ net-change summary. Creation and appointment actions follow backend editing
 state. Confirmation icons use independent status colors and calendar bar
 colors keep their existing mapping. The Planner analyzer reported no issues
 and all 15 existing Planner tests passed on Flutter 3.50.1.
+
+Appointment details now show recent activity. While the Planner is visible,
+the toolbar checks ownership and published activity every 20 seconds and
+refreshes appointments when either changes. Final Planner verification
+passed 16 tests, including the read-only, unlock and publish dialog flow.
+Targeted analysis of the Planner source and tests reported no issues.

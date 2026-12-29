@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/app/services.dart';
@@ -74,6 +76,14 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
   String? _assignee;
   late PlannerCalendar _calendar;
   bool _calendarBusy = false;
+  bool _refreshingCalendar = false;
+  Timer? _calendarPoll;
+
+  @override
+  void dispose() {
+    _calendarPoll?.cancel();
+    super.dispose();
+  }
 
   bool get _canAdd => _canCreate && _calendar.editing && !_calendarBusy;
 
@@ -92,6 +102,11 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     _canCreate = data['can_create'] == true;
     _currentUserId = data['current_user_id'] as String;
     _appointments = _load();
+    _calendarPoll ??= Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!_calendarBusy && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        unawaited(_refreshCalendar(background: true));
+      }
+    });
   }
 
   ({DateTime start, DateTime end}) get _range {
@@ -214,16 +229,26 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     }
   }
 
-  Future<void> _refreshCalendar() async {
+  Future<void> _refreshCalendar({bool background = false}) async {
+    if (background && _refreshingCalendar) return;
+    _refreshingCalendar = true;
     try {
       final calendar = await widget.api.calendar();
-      if (!mounted || !_isCurrentCompany()) return;
+      if (!mounted || !_isCurrentCompany() || (background && _calendarBusy)) {
+        return;
+      }
+      final reloadAppointments =
+          !background ||
+          calendar.editing != _calendar.editing ||
+          calendar.publishedActivity != _calendar.publishedActivity;
       setState(() {
         _calendar = calendar;
-        _appointments = _load();
+        if (reloadAppointments) _appointments = _load();
       });
     } catch (_) {
-      if (mounted) _calendarError();
+      if (mounted && !background) _calendarError();
+    } finally {
+      _refreshingCalendar = false;
     }
   }
 

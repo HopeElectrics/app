@@ -8,14 +8,17 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/ui/features/planner/planner_data.dart';
 import 'package:admin/ui/features/planner/planner_editor.dart';
+import 'package:admin/ui/features/planner/planner_screen.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -68,7 +71,22 @@ class _Clients extends Fake implements ClientRepository {
   }) async => true;
 }
 
+class _Company extends Fake implements CompanyRepository {
+  @override
+  Stream<Company?> watchCompany(String companyId) => Stream.value(null);
+}
+
 class _Services extends Fake implements Services {
+  _Services({ApiClient? apiClient}) : _apiClient = apiClient;
+
+  final ApiClient? _apiClient;
+
+  @override
+  ApiClient get apiClient => _apiClient!;
+
+  @override
+  final CompanyRepository company = _Company();
+
   @override
   final AuthRepository auth = _Auth();
   @override
@@ -79,6 +97,74 @@ class _Services extends Fake implements Services {
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
+
+  testWidgets('calendar starts read-only and publishes through the summary', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var editing = false;
+    final calendarActions = <String>[];
+    final client = ApiClient(
+      credentials: ValueNotifier(
+        const ApiCredentials(baseUrl: 'https://test', token: 'token'),
+      ),
+      passwordCache: PasswordCache(),
+      onUnauthorized: () async {},
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST') {
+          calendarActions.add(path.split('/').last);
+          editing = path.endsWith('/unlock');
+        }
+        final Object data = switch (path.split('/').last) {
+          'options' => {
+            'timezone': 'Europe/Bucharest',
+            'can_create': true,
+            'current_user_id': 'worker',
+            'users': <Object>[],
+          },
+          'appointments' => <Object>[],
+          _ => {
+            'editing': editing,
+            'can_unlock': !editing,
+            'can_recover': editing,
+            'editing_owner': editing ? 'Test editor' : null,
+            'changes': editing ? {'created': 1} : null,
+          },
+        };
+        return http.Response(
+          jsonEncode({'data': data}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      Provider<Services>.value(
+        value: _Services(apiClient: client),
+        child: MaterialApp(
+          localizationsDelegates: const [SyncLocalizationDelegate()],
+          theme: buildInTheme(InTheme.light),
+          home: const PlannerScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('New appointment'), findsNothing);
+    await tester.tap(find.byTooltip('Unlock calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('New appointment'), findsOneWidget);
+    expect(find.text('Editing: Test editor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Publish and lock calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Created: 1'), findsOneWidget);
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+    expect(find.text('New appointment'), findsNothing);
+    expect(calendarActions, ['unlock', 'publish']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final dark in [false, true]) {
     testWidgets('create, edit and reload a Planner appointment (dark: $dark)', (

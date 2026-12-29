@@ -55,18 +55,22 @@ List<PlannerChoice> plannerChoices(dynamic value) => (value as List<dynamic>)
     .map((item) => (id: item['id'] as String, label: item['label'] as String))
     .toList();
 
+typedef PlannerActivity = ({String type, DateTime occurredAt});
+
 class PlannerCalendar {
   PlannerCalendar(Map<String, dynamic> data)
     : editing = data['editing'] == true,
       canUnlock = data['can_unlock'] == true,
       canRecover = data['can_recover'] == true,
       editingOwner = data['editing_owner'] as String?,
+      publishedActivity = (data['published_activity'] as num?)?.toInt() ?? 0,
       changes = (data['changes'] as Map<String, dynamic>?) ?? const {};
 
   final bool editing;
   final bool canUnlock;
   final bool canRecover;
   final String? editingOwner;
+  final int publishedActivity;
   final Map<String, dynamic> changes;
 
   int count(String key) => (changes[key] as num?)?.toInt() ?? 0;
@@ -96,6 +100,21 @@ class PlannerApi {
 
   Future<void> recover() async {
     await client.postJson('$_calendar/recover', body: {});
+  }
+
+  Future<List<PlannerActivity>> activity(String appointmentId) async {
+    final result = await client.getOneWithQuery(
+      '$_path/$appointmentId/activity',
+      query: {},
+    );
+    return (result['data'] as List<dynamic>)
+        .map(
+          (entry) => (
+            type: entry['type'] as String,
+            occurredAt: DateTime.parse(entry['occurred_at'] as String),
+          ),
+        )
+        .toList();
   }
 
   Future<Map<String, dynamic>> options({String? clientId}) async {
