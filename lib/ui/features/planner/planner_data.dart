@@ -7,7 +7,11 @@ enum ConfirmationStatus {
   notSent('not_sent', 'planner_not_sent'),
   awaiting('awaiting', 'planner_awaiting'),
   confirmed('confirmed', 'planner_confirmed'),
-  declined('declined', 'planner_declined');
+  declined('declined', 'planner_declined'),
+  reschedulingRequested(
+    'reschedule_requested',
+    'planner_rescheduling_requested',
+  );
 
   const ConfirmationStatus(this.code, this.labelKey);
   final String code;
@@ -51,11 +55,48 @@ List<PlannerChoice> plannerChoices(dynamic value) => (value as List<dynamic>)
     .map((item) => (id: item['id'] as String, label: item['label'] as String))
     .toList();
 
+class PlannerCalendar {
+  PlannerCalendar(Map<String, dynamic> data)
+    : editing = data['editing'] == true,
+      canUnlock = data['can_unlock'] == true,
+      canRecover = data['can_recover'] == true,
+      editingOwner = data['editing_owner'] as String?,
+      changes = (data['changes'] as Map<String, dynamic>?) ?? const {};
+
+  final bool editing;
+  final bool canUnlock;
+  final bool canRecover;
+  final String? editingOwner;
+  final Map<String, dynamic> changes;
+
+  int count(String key) => (changes[key] as num?)?.toInt() ?? 0;
+  int get unpublished =>
+      count('created') + count('updated') + count('cancelled');
+}
+
 class PlannerApi {
   const PlannerApi(this.client);
 
   static const _path = '/api/v1/planner/appointments';
+  static const _calendar = '/api/v1/planner/calendar';
   final ApiClient client;
+
+  Future<PlannerCalendar> calendar() async {
+    final result = await client.getOneWithQuery(_calendar, query: {});
+    return PlannerCalendar(result['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> unlock() async {
+    await client.postJson('$_calendar/unlock', body: {});
+  }
+
+  Future<void> publish() async {
+    await client.postJson('$_calendar/publish', body: {});
+  }
+
+  Future<void> recover() async {
+    await client.postJson('$_calendar/recover', body: {});
+  }
 
   Future<Map<String, dynamic>> options({String? clientId}) async {
     final result = await client.getOneWithQuery(

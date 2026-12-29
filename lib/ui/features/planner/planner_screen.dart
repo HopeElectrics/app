@@ -72,9 +72,14 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
   late bool _canCreate;
   late String _currentUserId;
   String? _assignee;
+  late PlannerCalendar _calendar;
+  bool _calendarBusy = false;
+
+  bool get _canAdd => _canCreate && _calendar.editing && !_calendarBusy;
 
   Future<void> _initialize() async {
     final data = await widget.api.options();
+    final calendar = await widget.api.calendar();
     if (!mounted) return;
     try {
       _zone = tz.getLocation(data['timezone'] as String);
@@ -83,6 +88,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     }
     _date = civilDate(tz.TZDateTime.now(_zone));
     _users = plannerChoices(data['users']);
+    _calendar = calendar;
     _canCreate = data['can_create'] == true;
     _currentUserId = data['current_user_id'] as String;
     _appointments = _load();
@@ -148,7 +154,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     );
     if (!mounted) return;
     if (result == true) {
-      setState(() => _appointments = _load());
+      await _refreshCalendar();
     } else if (result is PlannerAction && appointment != null) {
       await _action(appointment, result);
     }
@@ -159,23 +165,24 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
       widget.companyId;
 
   Future<void> _persist(Future<void> Function() save) async {
-    if (!_isCurrentCompany()) return;
+    if (!_isCurrentCompany() || !_calendar.editing || _calendarBusy) return;
     try {
       await save();
       if (mounted && _isCurrentCompany()) {
-        setState(() => _appointments = _load());
+        await _refreshCalendar();
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.tr('planner_change_error'))),
         );
+        await _refreshCalendar();
       }
     }
   }
 
   Future<void> _action(PlannerAppointment item, PlannerAction action) async {
-    if (!_isCurrentCompany()) return;
+    if (!_isCurrentCompany() || !_calendar.editing || _calendarBusy) return;
     switch (action) {
       case PlannerAction.edit:
         await _open(appointment: item);
@@ -206,6 +213,137 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         }
     }
   }
+
+  Future<void> _refreshCalendar() async {
+    try {
+      final calendar = await widget.api.calendar();
+      if (!mounted || !_isCurrentCompany()) return;
+      setState(() {
+        _calendar = calendar;
+        _appointments = _load();
+      });
+    } catch (_) {
+      if (mounted) _calendarError();
+    }
+  }
+
+  void _calendarError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr('planner_calendar_error'))),
+    );
+  }
+
+  Future<void> _changeCalendar({bool recover = false}) async {
+    if (_calendarBusy || !_isCurrentCompany()) return;
+    setState(() => _calendarBusy = true);
+    try {
+      final calendar = await widget.api.calendar();
+      if (!mounted || !_isCurrentCompany()) return;
+      setState(() => _calendar = calendar);
+      if (recover || calendar.editing) {
+        if (recover && !calendar.canRecover) return;
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              context.tr(
+                recover ? 'planner_recover_title' : 'planner_publish_title',
+              ),
+            ),
+            content: recover
+                ? Text(context.tr('planner_recover_message'))
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final key in [
+                        'created',
+                        'updated',
+                        'rescheduled',
+                        'cancelled',
+                      ])
+                        Text(
+                          '${context.tr('planner_publish_$key')}: ${calendar.count(key)}',
+                        ),
+                    ],
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.tr('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                  context.tr(
+                    recover
+                        ? 'planner_recover_action'
+                        : 'planner_publish_action',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirm != true || !mounted || !_isCurrentCompany()) return;
+        if (recover) {
+          await widget.api.recover();
+        } else {
+          await widget.api.publish();
+        }
+      } else if (calendar.canUnlock) {
+        await widget.api.unlock();
+      }
+    } catch (_) {
+      if (mounted) _calendarError();
+    } finally {
+      if (mounted && _isCurrentCompany()) {
+        await _refreshCalendar();
+        if (mounted) setState(() => _calendarBusy = false);
+      }
+    }
+  }
+
+  Widget _calendarControls() => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      IconButton(
+        tooltip: context.tr(
+          _calendar.editing ? 'planner_publish_title' : 'planner_unlock',
+        ),
+        onPressed: !_calendarBusy && (_calendar.editing || _calendar.canUnlock)
+            ? () => _changeCalendar()
+            : null,
+        icon: Icon(_calendar.editing ? Icons.lock_open : Icons.lock_outline),
+      ),
+      if (_calendar.editingOwner case final owner?)
+        Text(
+          context.tr('planner_editing_owner').replaceFirst('{owner}', owner),
+        ),
+      if (_calendar.editing && _calendar.unpublished > 0)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8),
+          child: Text(
+            context
+                .tr('planner_unpublished')
+                .replaceFirst('{count}', '${_calendar.unpublished}'),
+          ),
+        ),
+      if (_calendar.canRecover)
+        IconButton(
+          tooltip: context.tr('planner_recover_title'),
+          onPressed: _calendarBusy
+              ? null
+              : () => _changeCalendar(recover: true),
+          icon: const Icon(Icons.settings_backup_restore),
+        ),
+      IconButton(
+        tooltip: context.tr('planner_refresh'),
+        onPressed: _calendarBusy ? null : _refreshCalendar,
+        icon: const Icon(Icons.refresh),
+      ),
+    ],
+  );
 
   Widget _error(String label, VoidCallback retry) => Center(
     child: TextButton.icon(
@@ -250,6 +388,12 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ContentPanel.sideOf(wide: wide),
+                    ),
+                    child: _calendarControls(),
+                  ),
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: ContentPanel.sideOf(wide: wide),
@@ -336,7 +480,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                             ),
                           ],
                         );
-                        if (!_canCreate) return controls;
+                        if (!_canAdd) return controls;
                         final create = FilledButton.icon(
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(64, 44),
@@ -413,7 +557,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                             zone: _zone,
                             appointments: filtered,
                             onOpen: (item) => _open(appointment: item),
-                            onCreate: _canCreate
+                            onCreate: _canAdd
                                 ? (interval) => _open(interval: interval)
                                 : null,
                             onScheduleChanged: (item, interval) => _persist(

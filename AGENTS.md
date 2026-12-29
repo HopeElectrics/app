@@ -30,3 +30,10 @@ under `test/ui/features/planner`. CI pins Flutter 3.50.1.
 
 Flutter 3.50.1 baseline verified with `flutter test test/ui/features/planner`
 (15 tests passed). Calendar integration is pending the backend draft API.
+
+The calendar toolbar now shows a padlock, editing owner, unpublished count,
+and administrator recovery action. Publishing requires confirmation with a
+net-change summary. Creation and appointment actions follow backend editing
+state. Confirmation icons use independent status colors and calendar bar
+colors keep their existing mapping. The Planner analyzer reported no issues
+and all 15 existing Planner tests passed on Flutter 3.50.1.

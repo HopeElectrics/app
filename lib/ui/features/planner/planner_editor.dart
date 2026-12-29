@@ -168,7 +168,8 @@ class _PlannerEditorState extends State<PlannerEditor> {
         'description': _description.text.trim(),
         'starts_at': _start.toUtc().toIso8601String(),
         'ends_at': _end.toUtc().toIso8601String(),
-        'confirmation_status': _confirmation.code,
+        if (item == null || _confirmation != item.confirmation)
+          'confirmation_status': _confirmation.code,
         if (item == null) 'completed': false,
       }, create: item == null),
     );
@@ -368,13 +369,9 @@ class _PlannerEditorState extends State<PlannerEditor> {
                                           child: Row(
                                             spacing: 8,
                                             children: [
-                                              Icon(
-                                                Icons.circle,
-                                                size: 8,
-                                                color: plannerStatusColor(
-                                                  context,
-                                                  status,
-                                                ),
+                                              plannerConfirmationIcon(
+                                                context,
+                                                status,
                                               ),
                                               Expanded(
                                                 child: Text(
