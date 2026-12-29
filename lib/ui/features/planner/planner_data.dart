@@ -63,13 +63,15 @@ class PlannerCalendar {
       canUnlock = data['can_unlock'] == true,
       canRecover = data['can_recover'] == true,
       editingOwner = data['editing_owner'] as String?,
+      publishPreview = data['publish_preview'] as String?,
+      recoverySession = data['recovery_session'] as String?,
       publishedActivity = (data['published_activity'] as num?)?.toInt() ?? 0,
       changes = (data['changes'] as Map<String, dynamic>?) ?? const {};
 
   final bool editing;
   final bool canUnlock;
   final bool canRecover;
-  final String? editingOwner;
+  final String? editingOwner, publishPreview, recoverySession;
   final int publishedActivity;
   final Map<String, dynamic> changes;
 
@@ -94,12 +96,12 @@ class PlannerApi {
     await client.postJson('$_calendar/unlock', body: {});
   }
 
-  Future<void> publish() async {
-    await client.postJson('$_calendar/publish', body: {});
+  Future<void> publish(String preview) async {
+    await client.postJson('$_calendar/publish', body: {'preview': preview});
   }
 
-  Future<void> recover() async {
-    await client.postJson('$_calendar/recover', body: {});
+  Future<void> recover(String session) async {
+    await client.postJson('$_calendar/recover', body: {'session': session});
   }
 
   Future<List<PlannerActivity>> activity(String appointmentId) async {

@@ -115,6 +115,9 @@ void main() {
         final path = request.url.path;
         if (request.method == 'POST') {
           calendarActions.add(path.split('/').last);
+          if (path.endsWith('/publish')) {
+            expect(jsonDecode(request.body), {'preview': 'staged-preview'});
+          }
           editing = path.endsWith('/unlock');
         }
         final Object data = switch (path.split('/').last) {
@@ -131,6 +134,8 @@ void main() {
             'can_recover': editing,
             'editing_owner': editing ? 'Test editor' : null,
             'changes': editing ? {'created': 1} : null,
+            'publish_preview': editing ? 'staged-preview' : null,
+            'recovery_session': editing ? 'staged-session' : null,
           },
         };
         return http.Response(

@@ -266,7 +266,10 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
       if (!mounted || !_isCurrentCompany()) return;
       setState(() => _calendar = calendar);
       if (recover || calendar.editing) {
-        if (recover && !calendar.canRecover) return;
+        final confirmation = recover
+            ? calendar.recoverySession
+            : calendar.publishPreview;
+        if (confirmation == null) return;
         final confirm = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -312,9 +315,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         );
         if (confirm != true || !mounted || !_isCurrentCompany()) return;
         if (recover) {
-          await widget.api.recover();
+          await widget.api.recover(confirmation);
         } else {
-          await widget.api.publish();
+          await widget.api.publish(confirmation);
         }
       } else if (calendar.canUnlock) {
         await widget.api.unlock();

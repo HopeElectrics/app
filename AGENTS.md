@@ -43,3 +43,8 @@ the toolbar checks ownership and published activity every 20 seconds and
 refreshes appointments when either changes. Final Planner verification
 passed 16 tests, including the read-only, unlock and publish dialog flow.
 Targeted analysis of the Planner source and tests reported no issues.
+
+Publish and recovery now send the values from the confirmation dialog's
+calendar snapshot. Release with the backend that checks these values.
+The Planner workflow runs targeted analysis and tests on PRs into
+`planner-audit`. Targeted local analysis and all 16 Planner tests passed.
