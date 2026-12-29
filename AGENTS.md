@@ -27,3 +27,6 @@ The feature branch was created and pushed over SSH from the audit baseline.
 The previous local documentation commit was unavailable in this checkout.
 No Flutter feature changes or test results yet. Existing Planner coverage is
 under `test/ui/features/planner`. CI pins Flutter 3.50.1.
+
+Flutter 3.50.1 baseline verified with `flutter test test/ui/features/planner`
+(15 tests passed). Calendar integration is pending the backend draft API.
