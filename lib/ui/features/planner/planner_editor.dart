@@ -70,6 +70,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
   late var _confirmation =
       widget.appointment?.confirmation ?? ConfirmationStatus.notSent;
   Future<Map<String, dynamic>>? _options;
+  Future<List<PlannerActivity>>? _activity;
   bool _busy = false;
   String? _error;
 
@@ -78,6 +79,9 @@ class _PlannerEditorState extends State<PlannerEditor> {
   @override
   void initState() {
     super.initState();
+    if (widget.appointment case final appointment? when !widget.reschedule) {
+      _activity = widget.api.activity(appointment.id);
+    }
     if (_clientId != null && _editable && !widget.reschedule) {
       _options = widget.api.options(clientId: _clientId);
     }
@@ -168,7 +172,8 @@ class _PlannerEditorState extends State<PlannerEditor> {
         'description': _description.text.trim(),
         'starts_at': _start.toUtc().toIso8601String(),
         'ends_at': _end.toUtc().toIso8601String(),
-        'confirmation_status': _confirmation.code,
+        if (item == null || _confirmation != item.confirmation)
+          'confirmation_status': _confirmation.code,
         if (item == null) 'completed': false,
       }, create: item == null),
     );
@@ -368,13 +373,9 @@ class _PlannerEditorState extends State<PlannerEditor> {
                                           child: Row(
                                             spacing: 8,
                                             children: [
-                                              Icon(
-                                                Icons.circle,
-                                                size: 8,
-                                                color: plannerStatusColor(
-                                                  context,
-                                                  status,
-                                                ),
+                                              plannerConfirmationIcon(
+                                                context,
+                                                status,
                                               ),
                                               Expanded(
                                                 child: Text(
@@ -393,6 +394,49 @@ class _PlannerEditorState extends State<PlannerEditor> {
                                           )
                                         : null,
                                   ),
+                            ),
+                          if (_activity != null)
+                            FutureBuilder<List<PlannerActivity>>(
+                              future: _activity,
+                              builder: (context, snapshot) {
+                                final events = snapshot.data;
+                                if (events == null || events.isEmpty) {
+                                  return const SizedBox.shrink();
+                                }
+                                final local = MaterialLocalizations.of(context);
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      context.tr('planner_activity'),
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    for (final event in events)
+                                      Builder(
+                                        builder: (context) {
+                                          final date = tz.TZDateTime.from(
+                                            event.occurredAt,
+                                            widget.zone,
+                                          );
+                                          final label = context.tr(
+                                            'planner_activity_${event.type.split('.').last}',
+                                          );
+                                          final time = local.formatTimeOfDay(
+                                            TimeOfDay.fromDateTime(date),
+                                            alwaysUse24HourFormat:
+                                                widget.militaryTime ??
+                                                MediaQuery.alwaysUse24HourFormatOf(
+                                                  context,
+                                                ),
+                                          );
+                                          return Text(
+                                            '$label · ${local.formatMediumDate(date)} $time',
+                                          );
+                                        },
+                                      ),
+                                  ],
+                                );
+                              },
                             ),
                           if (_options != null && _editable) _referenceFields(),
                         ],

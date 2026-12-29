@@ -32,7 +32,7 @@ List<PopupMenuEntry<PlannerAction>> plannerActions(
   ),
 ];
 
-Color plannerStatusColor(BuildContext context, ConfirmationStatus status) {
+Color plannerBarColor(BuildContext context, ConfirmationStatus status) {
   final tokens = context.inTheme;
   return switch (status) {
     ConfirmationStatus.notSent => tokens.draft,
@@ -42,5 +42,42 @@ Color plannerStatusColor(BuildContext context, ConfirmationStatus status) {
           ? Colors.lightBlueAccent
           : Colors.blue.shade800,
     ConfirmationStatus.declined => tokens.overdue,
+    ConfirmationStatus.reschedulingRequested => tokens.sent,
   };
+}
+
+Widget plannerConfirmationIcon(
+  BuildContext context,
+  ConfirmationStatus status, {
+  double size = 14,
+}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final (icon, color) = switch (status) {
+    ConfirmationStatus.notSent => (
+      Icons.circle_outlined,
+      dark ? Colors.grey.shade300 : Colors.grey.shade700,
+    ),
+    ConfirmationStatus.awaiting => (
+      Icons.schedule,
+      dark ? Colors.orange.shade300 : Colors.orange.shade900,
+    ),
+    ConfirmationStatus.confirmed => (
+      Icons.check_circle_outline,
+      dark ? Colors.green.shade300 : Colors.green.shade800,
+    ),
+    ConfirmationStatus.declined => (
+      Icons.cancel_outlined,
+      dark ? Colors.red.shade300 : Colors.red.shade800,
+    ),
+    ConfirmationStatus.reschedulingRequested => (
+      Icons.event_repeat,
+      dark ? Colors.purple.shade200 : Colors.purple.shade800,
+    ),
+  };
+  return Icon(
+    icon,
+    size: size,
+    color: color,
+    semanticLabel: context.tr(status.labelKey),
+  );
 }

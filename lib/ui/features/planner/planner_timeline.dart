@@ -93,13 +93,15 @@ PlannerInterval dragPlannerInterval({
   required tz.Location zone,
   required bool daily,
 }) {
-  final duration = _utcInstant(original.end)
-      .difference(_utcInstant(original.start));
+  final duration = _utcInstant(
+    original.end,
+  ).difference(_utcInstant(original.start));
   DateTime shifted(DateTime instant) {
     final local = tz.TZDateTime.from(instant, zone);
     if (daily) {
-      final proposed = _utcInstant(local)
-          .add(_utcInstant(target).difference(_utcInstant(anchor)));
+      final proposed = _utcInstant(
+        local,
+      ).add(_utcInstant(target).difference(_utcInstant(anchor)));
       final midnight = _utcInstant(
         zonedMidnight(zone, civilDate(tz.TZDateTime.from(proposed, zone))),
       );
@@ -606,10 +608,12 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
               span.appointment,
               compact: monthly,
               width: barWidth,
-              startVisible: !_utcInstant(span.appointment.start)
-                  .isBefore(axis.first),
-              endVisible: !_utcInstant(span.appointment.end)
-                  .isAfter(axis.cutoff),
+              startVisible: !_utcInstant(
+                span.appointment.start,
+              ).isBefore(axis.first),
+              endVisible: !_utcInstant(
+                span.appointment.end,
+              ).isAfter(axis.cutoff),
             ),
           ),
         ),
@@ -747,7 +751,7 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
     required bool endVisible,
   }) {
     final tokens = context.inTheme;
-    final color = plannerStatusColor(context, item.confirmation);
+    final color = plannerBarColor(context, item.confirmation);
     final times = '${_time(context, item.start)}–${_time(context, item.end)}';
     final duration = context.tr('planner_duration', {
       'value': formatDuration(
@@ -814,6 +818,11 @@ class _PlannerTimelineState extends State<PlannerTimeline> {
                         ),
                       ),
                     ),
+                  ),
+                if (width >= 44)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 2),
+                    child: plannerConfirmationIcon(context, item.confirmation),
                   ),
                 Expanded(
                   child: Padding(

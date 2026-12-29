@@ -7,7 +7,11 @@ enum ConfirmationStatus {
   notSent('not_sent', 'planner_not_sent'),
   awaiting('awaiting', 'planner_awaiting'),
   confirmed('confirmed', 'planner_confirmed'),
-  declined('declined', 'planner_declined');
+  declined('declined', 'planner_declined'),
+  reschedulingRequested(
+    'reschedule_requested',
+    'planner_rescheduling_requested',
+  );
 
   const ConfirmationStatus(this.code, this.labelKey);
   final String code;
@@ -51,11 +55,69 @@ List<PlannerChoice> plannerChoices(dynamic value) => (value as List<dynamic>)
     .map((item) => (id: item['id'] as String, label: item['label'] as String))
     .toList();
 
+typedef PlannerActivity = ({String type, DateTime occurredAt});
+
+class PlannerCalendar {
+  PlannerCalendar(Map<String, dynamic> data)
+    : editing = data['editing'] == true,
+      canUnlock = data['can_unlock'] == true,
+      canRecover = data['can_recover'] == true,
+      editingOwner = data['editing_owner'] as String?,
+      publishPreview = data['publish_preview'] as String?,
+      recoverySession = data['recovery_session'] as String?,
+      publishedActivity = (data['published_activity'] as num?)?.toInt() ?? 0,
+      changes = (data['changes'] as Map<String, dynamic>?) ?? const {};
+
+  final bool editing;
+  final bool canUnlock;
+  final bool canRecover;
+  final String? editingOwner, publishPreview, recoverySession;
+  final int publishedActivity;
+  final Map<String, dynamic> changes;
+
+  int count(String key) => (changes[key] as num?)?.toInt() ?? 0;
+  int get unpublished =>
+      count('created') + count('updated') + count('cancelled');
+}
+
 class PlannerApi {
   const PlannerApi(this.client);
 
   static const _path = '/api/v1/planner/appointments';
+  static const _calendar = '/api/v1/planner/calendar';
   final ApiClient client;
+
+  Future<PlannerCalendar> calendar() async {
+    final result = await client.getOneWithQuery(_calendar, query: {});
+    return PlannerCalendar(result['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> unlock() async {
+    await client.postJson('$_calendar/unlock', body: {});
+  }
+
+  Future<void> publish(String preview) async {
+    await client.postJson('$_calendar/publish', body: {'preview': preview});
+  }
+
+  Future<void> recover(String session) async {
+    await client.postJson('$_calendar/recover', body: {'session': session});
+  }
+
+  Future<List<PlannerActivity>> activity(String appointmentId) async {
+    final result = await client.getOneWithQuery(
+      '$_path/$appointmentId/activity',
+      query: {},
+    );
+    return (result['data'] as List<dynamic>)
+        .map(
+          (entry) => (
+            type: entry['type'] as String,
+            occurredAt: DateTime.parse(entry['occurred_at'] as String),
+          ),
+        )
+        .toList();
+  }
 
   Future<Map<String, dynamic>> options({String? clientId}) async {
     final result = await client.getOneWithQuery(
