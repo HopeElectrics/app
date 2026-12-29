@@ -1,0 +1,29 @@
+# Planner development
+
+Work from the Planner audit baseline on `planner-lock-publish`. Push tested
+checkpoints to GitHub. Production changes and deployments require approval.
+
+## Existing Flutter entry points
+
+`lib/ui/features/planner/planner_screen.dart` owns the calendar and toolbar.
+`planner_data.dart` defines the REST client and appointment representation.
+`planner_editor.dart`, `planner_timeline.dart`, and
+`planner_appointment_menu.dart` implement the editor, timeline, and actions.
+Reuse these components and the existing localization, company date/time,
+calendar colors, and technician colors.
+
+## Backend contract and planned integration
+
+The backend owns company-scoped exclusive editing and permission checks.
+Display the published schedule to viewers and persisted drafts to the editor.
+Surface the lock, owner, unpublished changes, and publish summary in the
+calendar toolbar. Gate every mutation affordance on backend-provided state.
+Show confirmation independently of technician colors and localize new strings
+in English and Romanian. Customer responses operate on published appointments.
+
+## Progress and verification
+
+The feature branch was created and pushed over SSH from the audit baseline.
+The previous local documentation commit was unavailable in this checkout.
+No Flutter feature changes or test results yet. Existing Planner coverage is
+under `test/ui/features/planner`. CI pins Flutter 3.50.1.
