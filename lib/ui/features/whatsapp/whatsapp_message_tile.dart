@@ -1,13 +1,43 @@
 import 'package:admin/l10n/localization.dart';
 import 'package:material_ui/material_ui.dart';
 
-class WhatsAppMessageTile extends StatelessWidget {
-  const WhatsAppMessageTile({super.key, required this.message});
+class WhatsAppMessageTile extends StatefulWidget {
+  const WhatsAppMessageTile({
+    super.key,
+    required this.message,
+    this.onDownload,
+  });
 
   final Map<String, dynamic> message;
+  final Future<void> Function(String name)? onDownload;
+
+  @override
+  State<WhatsAppMessageTile> createState() => _WhatsAppMessageTileState();
+}
+
+class _WhatsAppMessageTileState extends State<WhatsAppMessageTile> {
+  bool _downloading = false;
+
+  Future<void> _download(String name) async {
+    setState(() => _downloading = true);
+    try {
+      await widget.onDownload!(name);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('whatsapp_attachment_error'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final message = widget.message;
+    final attachment = message['attachment'] as Map<String, dynamic>?;
+    final name = attachment?['name'] as String?;
     final theme = Theme.of(context);
     final outgoing = message['direction'] == 'outbound';
     final status = message['state'] as String?;
@@ -74,7 +104,22 @@ class WhatsAppMessageTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                SelectableText(title),
+                if (name == null || message['body'] != null)
+                  SelectableText(title),
+                if (name != null && widget.onDownload != null)
+                  Tooltip(
+                    message: context.tr('whatsapp_download_attachment'),
+                    child: OutlinedButton.icon(
+                      onPressed: _downloading ? null : () => _download(name),
+                      icon: _downloading
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.download_outlined),
+                      label: Text(name),
+                    ),
+                  ),
                 if (time != null || status != null)
                   Wrap(
                     spacing: 10,

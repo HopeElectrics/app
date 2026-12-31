@@ -2524,5 +2524,8 @@
   "planner_start_time": "Ora de început",
   "planner_end_date": "Data de sfârșit",
   "planner_end_time": "Ora de sfârșit",
-  "planner_duration": "Durată: :value"
+  "planner_duration": "Durată: :value",
+  "whatsapp_unread_count": "Mesaje necitite: :count",
+  "whatsapp_download_attachment": "Descarcă atașamentul",
+  "whatsapp_attachment_error": "Atașamentul WhatsApp nu a putut fi descărcat."
 }

@@ -1,3 +1,5 @@
+import 'package:admin/ui/core/utils/save_bytes.dart';
+
 import 'package:admin/app/services.dart';
 import 'package:admin/data/services/whatsapp/whatsapp_api.dart';
 import 'package:admin/l10n/localization.dart';
@@ -131,7 +133,23 @@ class _CompanyInboxState extends State<_CompanyInbox> {
           ),
           body: TabBarView(
             children: [
-              _InboxPage(api: widget.api, path: '$path/inbox', item: _message),
+              _InboxPage(
+                api: widget.api,
+                path: '$path/inbox',
+                markRead: true,
+                item: (context, item) => WhatsAppMessageTile(
+                  message: item,
+                  onDownload: (name) async {
+                    final save = bytesSaver(context);
+                    final bytes = await widget.api.download(
+                      '$path/inbox/${item['id']}/attachment',
+                    );
+                    if (mounted && identical(_contact, contact)) {
+                      await save(fileName: name, bytes: bytes);
+                    }
+                  },
+                ),
+              ),
               _InboxPage(
                 api: widget.api,
                 path: '$path/inbox/outgoing',
@@ -166,7 +184,16 @@ class _CompanyInboxState extends State<_CompanyInbox> {
               item: (context, item) => ListTile(
                 title: Text(_name(item)),
                 subtitle: Text(item['client_name'] as String? ?? ''),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: switch (item['unread_count']) {
+                  final int count when count > 0 => Semantics(
+                    label: context.tr('whatsapp_unread_count', {
+                      'count': '$count',
+                    }),
+                    excludeSemantics: true,
+                    child: Badge.count(count: count),
+                  ),
+                  _ => const Icon(Icons.chevron_right),
+                },
                 onTap: () => setState(() => _contact = item),
               ),
               action: OutlinedButton.icon(
@@ -227,12 +254,14 @@ class _InboxPage extends StatefulWidget {
     required this.path,
     required this.item,
     this.action,
+    this.markRead = false,
   });
 
   final WhatsAppApi api;
   final String path;
   final Widget Function(BuildContext, Map<String, dynamic>) item;
   final Widget? action;
+  final bool markRead;
 
   @override
   State<_InboxPage> createState() => _InboxPageState();
@@ -262,11 +291,17 @@ class _InboxPageState extends State<_InboxPage> {
         cursor: reset ? null : _cursor,
       );
       if (!mounted) return;
+      final page = (result['data'] as List).cast<Map<String, dynamic>>();
       setState(() {
         if (reset) _items.clear();
-        _items.addAll((result['data'] as List).cast<Map<String, dynamic>>());
+        _items.addAll(page);
         _cursor = result['next_cursor'] as String?;
       });
+      if (widget.markRead && reset && page.isNotEmpty) {
+        await widget.api.put('${widget.path}/read', {
+          'message_id': page.first['id'],
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -296,7 +331,11 @@ class _InboxPageState extends State<_InboxPage> {
           padding: const EdgeInsets.all(16),
           child: Text(context.tr('whatsapp_inbox_empty')),
         ),
-      for (final item in _items) widget.item(context, item),
+      for (final item in _items)
+        KeyedSubtree(
+          key: ValueKey(item['id'] ?? item['contact_id']),
+          child: widget.item(context, item),
+        ),
       if (_cursor != null)
         TextButton(
           onPressed: _busy ? null : _load,

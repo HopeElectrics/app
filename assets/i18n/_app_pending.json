@@ -2539,5 +2539,8 @@
   "planner_start_time": "Start time",
   "planner_end_date": "End date",
   "planner_end_time": "End time",
-  "planner_duration": "Duration: :value"
+  "planner_duration": "Duration: :value",
+  "whatsapp_unread_count": ":count unread messages",
+  "whatsapp_download_attachment": "Download attachment",
+  "whatsapp_attachment_error": "Could not download the WhatsApp attachment."
 }

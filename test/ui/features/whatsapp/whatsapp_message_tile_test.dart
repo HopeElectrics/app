@@ -30,4 +30,30 @@ void main() {
     expect(find.text('Your appointment has been confirmed.'), findsOneWidget);
     expect(find.text('Delivered'), findsOneWidget);
   });
+
+  testWidgets('a contact attachment keeps its caption and downloads by name', (
+    tester,
+  ) async {
+    String? downloaded;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [SyncLocalizationDelegate()],
+        home: Scaffold(
+          body: WhatsAppMessageTile(
+            message: const {
+              'direction': 'inbound',
+              'body': 'Test receipt',
+              'attachment': {'name': 'receipt.pdf'},
+            },
+            onDownload: (name) async => downloaded = name,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Test receipt'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'receipt.pdf'));
+    await tester.pumpAndSettle();
+    expect(downloaded, 'receipt.pdf');
+  });
 }

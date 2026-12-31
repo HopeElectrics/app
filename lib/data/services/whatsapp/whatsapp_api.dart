@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:admin/data/services/api_client.dart';
 import 'package:uuid/uuid.dart';
 
@@ -33,6 +35,17 @@ class WhatsAppApi {
     );
     _checkCompany();
     return result as Map<String, dynamic>;
+  }
+
+  Future<Uint8List> download(String path) async {
+    _checkCompany();
+    final bytes = await client.getRaw(
+      '$root/$path',
+      readOnly: true,
+      expectedContentType: 'application/octet-stream',
+    );
+    _checkCompany();
+    return bytes;
   }
 
   void _checkCompany() {
