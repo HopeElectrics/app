@@ -2,6 +2,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/services/whatsapp/whatsapp_api.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/client_picker_field.dart';
+import 'package:admin/ui/features/whatsapp/whatsapp_message_tile.dart';
 import 'package:admin/ui/features/whatsapp/whatsapp_settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -99,7 +100,17 @@ class _CompanyInboxState extends State<_CompanyInbox> {
             leading: BackButton(
               onPressed: () => setState(() => _contact = null),
             ),
-            title: Text(_name(contact)),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_name(contact)),
+                if (_name(contact) != contact['client_name'])
+                  Text(
+                    contact['client_name'] as String? ?? '',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
             actions: [
               if (contact['can_edit'] == true)
                 IconButton(
@@ -205,31 +216,8 @@ class _CompanyInboxState extends State<_CompanyInbox> {
     );
   }
 
-  Widget _message(BuildContext context, Map<String, dynamic> item) {
-    final status = item['state'] as String?;
-    final rawTime = item['received_at'] as String?;
-    final time = rawTime == null ? null : DateTime.tryParse(rawTime)?.toLocal();
-    final dates = MaterialLocalizations.of(context);
-    return ListTile(
-      title: Text(
-        item['body'] as String? ??
-            item['template'] as String? ??
-            context.tr(
-              item['type'] == 'bot_reply'
-                  ? 'whatsapp_bot_reply'
-                  : 'whatsapp_message_type',
-            ),
-      ),
-      subtitle: time == null
-          ? null
-          : Text(
-              '${dates.formatMediumDate(time)} · ${dates.formatTimeOfDay(TimeOfDay.fromDateTime(time))}',
-            ),
-      trailing: status == null
-          ? null
-          : Text(context.tr('whatsapp_state_$status')),
-    );
-  }
+  Widget _message(BuildContext context, Map<String, dynamic> item) =>
+      WhatsAppMessageTile(message: item);
 }
 
 class _InboxPage extends StatefulWidget {
