@@ -15,13 +15,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../_localization_helper.dart';
 
 void main() {
-  testWidgets('saving settings leaves a stored access token write-only', (
+  testWidgets('the saved token mask retains, replaces, and removes the token', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final saves = <Map<String, dynamic>>[];
-    final config = {
+    final config = <String, Object?>{
       'app_id': '101',
       'waba_id': '102',
       'phone_number_id': '103',
@@ -36,9 +36,17 @@ void main() {
       onUnauthorized: () async {},
       httpClient: MockClient((request) async {
         if (request.method == 'PUT') {
-          saves.add(jsonDecode(request.body) as Map<String, dynamic>);
+          final changes = jsonDecode(request.body) as Map<String, dynamic>;
+          saves.add(changes);
+          if (changes.containsKey('whatsapp_access_token')) {
+            config['has_access_token'] =
+                changes['whatsapp_access_token'] != null;
+          }
+          config['enabled'] = changes['enabled'] == true;
         }
-        final data = request.url.path.endsWith('/catalog') ? [] : config;
+        final data = request.url.path.endsWith('/catalog')
+            ? <Object>[]
+            : config;
         return http.Response(
           jsonEncode({'data': data}),
           200,
@@ -58,7 +66,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final field = tester.widget<TextFormField>(find.byType(TextFormField).last);
-    expect(field.controller?.text, isEmpty);
+    expect(field.controller?.text, '••••••••');
     expect(
       tester
           .widgetList<EditableText>(find.byType(EditableText))
@@ -67,17 +75,30 @@ void main() {
       isTrue,
     );
     final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+    final option = find.byType(SwitchListTile).last;
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(save);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saves.single.containsKey('whatsapp_access_token'), isFalse);
 
-    final remove = find.widgetWithText(
-      CheckboxListTile,
-      'Remove the saved token',
-    );
-    await tester.ensureVisible(remove);
-    await tester.tap(remove);
+    final token = find.byType(TextFormField).last;
+    await tester.ensureVisible(token);
+    await tester.enterText(token, 'new-test-credential');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saves.last['whatsapp_access_token'], 'new-test-credential');
+    expect(tester.widget<TextFormField>(token).controller?.text, '••••••••');
+
+    await tester.ensureVisible(token);
+    await tester.enterText(token, '');
     await tester.pumpAndSettle();
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -85,5 +106,6 @@ void main() {
     expect(saves.last.containsKey('whatsapp_access_token'), isTrue);
     expect(saves.last['whatsapp_access_token'], isNull);
     expect(saves.last['enabled'], isFalse);
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
   });
 }

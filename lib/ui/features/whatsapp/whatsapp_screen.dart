@@ -4,6 +4,8 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/services/whatsapp/whatsapp_api.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/client_picker_field.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/initials_avatar.dart';
 import 'package:admin/ui/features/whatsapp/whatsapp_message_tile.dart';
 import 'package:admin/ui/features/whatsapp/whatsapp_settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,6 +72,7 @@ class _CompanyInbox extends StatefulWidget {
 class _CompanyInboxState extends State<_CompanyInbox> {
   int _revision = 0;
   Map<String, dynamic>? _contact;
+  bool _showUnassigned = false;
 
   Future<void> _review(Map<String, dynamic> item) async {
     final linked = await showDialog<bool>(
@@ -83,10 +86,18 @@ class _CompanyInboxState extends State<_CompanyInbox> {
     if (mounted && linked == true) setState(() => _revision++);
   }
 
-  String _name(Map<String, dynamic> item) {
-    final contact = item['contact_name'] as String? ?? '';
-    return contact.isEmpty ? item['client_name'] as String? ?? '' : contact;
-  }
+  String _name(BuildContext context, Map<String, dynamic> item) =>
+      item['whatsapp_name'] as String? ??
+      context.tr('whatsapp_generic_contact');
+
+  String _number(BuildContext context, Map<String, dynamic> item) =>
+      item['phone'] as String? ?? context.tr('whatsapp_unknown_number');
+
+  Widget _avatar(BuildContext context, Map<String, dynamic> item) =>
+      InitialsAvatar(
+        seed: item['contact_id'] as String,
+        label: initialsFor(_name(context, item)) ?? '?',
+      );
 
   String _path(Map<String, dynamic> item) =>
       'clients/${item['client_id']}/contacts/${item['contact_id']}';
@@ -96,73 +107,91 @@ class _CompanyInboxState extends State<_CompanyInbox> {
     final contact = _contact;
     if (contact != null) {
       final path = _path(contact);
-      return DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          appBar: AppBar(
-            leading: BackButton(
-              onPressed: () => setState(() => _contact = null),
-            ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_name(contact)),
-                if (_name(contact) != contact['client_name'])
-                  Text(
-                    contact['client_name'] as String? ?? '',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-              ],
-            ),
-            actions: [
-              if (contact['can_edit'] == true)
-                IconButton(
-                  icon: const Icon(Icons.contact_phone_outlined),
-                  tooltip: context.tr('whatsapp_consent'),
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => _ConsentDialog(api: widget.api, path: path),
-                  ),
-                ),
-            ],
-            bottom: TabBar(
-              tabs: [
-                Tab(text: context.tr('whatsapp_incoming')),
-                Tab(text: context.tr('whatsapp_bot_activity')),
-              ],
-            ),
-          ),
-          body: TabBarView(
+      final name = _name(context, contact);
+      return Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: () => setState(() => _contact = null)),
+          title: Row(
             children: [
-              _InboxPage(
-                api: widget.api,
-                path: '$path/inbox',
-                markRead: true,
-                item: (context, item) => WhatsAppMessageTile(
-                  message: item,
-                  onDownload: (name) async {
-                    final save = bytesSaver(context);
-                    final bytes = await widget.api.download(
-                      '$path/inbox/${item['id']}/attachment',
-                    );
-                    if (mounted && identical(_contact, contact)) {
-                      await save(fileName: name, bytes: bytes);
-                    }
-                  },
+              _avatar(context, contact),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, overflow: TextOverflow.ellipsis),
+                    Text(
+                      _number(context, contact),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-              _InboxPage(
-                api: widget.api,
-                path: '$path/inbox/outgoing',
-                item: _message,
-              ),
             ],
+          ),
+          actions: [
+            if (contact['can_edit'] == true)
+              IconButton(
+                icon: const Icon(Icons.info_outline),
+                tooltip: context.tr('whatsapp_contact_details'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _ConsentDialog(api: widget.api, path: path),
+                ),
+              ),
+          ],
+        ),
+        body: _InboxPage(
+          api: widget.api,
+          path: '$path/inbox/conversation',
+          readPath: '$path/inbox/read',
+          chat: true,
+          item: (context, item) => WhatsAppMessageTile(
+            message: item,
+            customerName: name,
+            onDownload: (name) async {
+              final save = bytesSaver(context);
+              final bytes = await widget.api.download(
+                '$path/inbox/${item['id']}/attachment',
+              );
+              if (mounted && identical(_contact, contact)) {
+                await save(fileName: name, bytes: bytes);
+              }
+            },
+          ),
+        ),
+      );
+    }
+    if (widget.admin && _showUnassigned) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: BackButton(
+            onPressed: () => setState(() => _showUnassigned = false),
+          ),
+          title: Text(context.tr('whatsapp_unassigned')),
+        ),
+        body: _InboxPage(
+          key: ValueKey(('unassigned', _revision)),
+          api: widget.api,
+          path: 'inbox/unassigned',
+          action: (_, _) => Text(context.tr('whatsapp_unassigned_description')),
+          item: (context, item) => ListTile(
+            title: Text(
+              item['body'] as String? ?? context.tr('whatsapp_message_type'),
+            ),
+            subtitle: Text(_number(context, item)),
+            trailing: item['phone'] == null
+                ? null
+                : TextButton(
+                    onPressed: () => _review(item),
+                    child: Text(context.tr('whatsapp_link_contact')),
+                  ),
           ),
         ),
       );
     }
     return DefaultTabController(
-      length: widget.admin ? 3 : 1,
+      length: widget.admin ? 2 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.tr('whatsapp_title')),
@@ -170,7 +199,6 @@ class _CompanyInboxState extends State<_CompanyInbox> {
               ? TabBar(
                   tabs: [
                     Tab(text: context.tr('whatsapp_inbox')),
-                    Tab(text: context.tr('whatsapp_unassigned')),
                     Tab(text: context.tr('settings')),
                   ],
                 )
@@ -179,12 +207,12 @@ class _CompanyInboxState extends State<_CompanyInbox> {
         body: TabBarView(
           children: [
             _InboxPage(
-              key: ValueKey(('inbox', _revision)),
               api: widget.api,
               path: 'inbox',
               item: (context, item) => ListTile(
-                title: Text(_name(item)),
-                subtitle: Text(item['client_name'] as String? ?? ''),
+                leading: _avatar(context, item),
+                title: Text(_name(context, item)),
+                subtitle: Text(_number(context, item)),
                 trailing: switch (item['unread_count']) {
                   final int count when count > 0 => Semantics(
                     label: context.tr('whatsapp_unread_count', {
@@ -197,55 +225,44 @@ class _CompanyInboxState extends State<_CompanyInbox> {
                 },
                 onTap: () => setState(() => _contact = item),
               ),
-              action: OutlinedButton.icon(
-                icon: const Icon(Icons.search),
-                label: Text(context.tr('whatsapp_find_contact')),
-                onPressed: () async {
-                  final selected = await showDialog<Map<String, dynamic>>(
-                    context: context,
-                    builder: (_) => _ReviewDialog(
-                      api: widget.api,
-                      companyId: widget.companyId,
+              action: (context, count) => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.search),
+                    label: Text(context.tr('whatsapp_find_contact')),
+                    onPressed: () async {
+                      final selected = await showDialog<Map<String, dynamic>>(
+                        context: context,
+                        builder: (_) => _ReviewDialog(
+                          api: widget.api,
+                          companyId: widget.companyId,
+                        ),
+                      );
+                      if (mounted && selected != null) {
+                        setState(() => _contact = selected);
+                      }
+                    },
+                  ),
+                  if (widget.admin && count > 0)
+                    OutlinedButton(
+                      onPressed: () => setState(() => _showUnassigned = true),
+                      child: Text(
+                        context.tr('whatsapp_unassigned_count', {
+                          'count': '$count',
+                        }),
+                      ),
                     ),
-                  );
-                  if (mounted && selected != null) {
-                    setState(() => _contact = selected);
-                  }
-                },
+                ],
               ),
             ),
-            if (widget.admin) ...[
-              _InboxPage(
-                key: ValueKey(('unassigned', _revision)),
-                api: widget.api,
-                path: 'inbox/unassigned',
-                item: (context, item) => ListTile(
-                  title: Text(
-                    item['body'] as String? ??
-                        context.tr('whatsapp_message_type'),
-                  ),
-                  subtitle: Text(
-                    item['phone'] as String? ??
-                        context.tr('whatsapp_unknown_number'),
-                  ),
-                  trailing: item['phone'] == null
-                      ? null
-                      : TextButton(
-                          onPressed: () => _review(item),
-                          child: Text(context.tr('whatsapp_link_contact')),
-                        ),
-                ),
-              ),
-              WhatsAppSettings(api: widget.api),
-            ],
+            if (widget.admin) WhatsAppSettings(api: widget.api),
           ],
         ),
       ),
     );
   }
-
-  Widget _message(BuildContext context, Map<String, dynamic> item) =>
-      WhatsAppMessageTile(message: item);
 }
 
 class _InboxPage extends StatefulWidget {
@@ -255,14 +272,16 @@ class _InboxPage extends StatefulWidget {
     required this.path,
     required this.item,
     this.action,
-    this.markRead = false,
+    this.readPath,
+    this.chat = false,
   });
 
   final WhatsAppApi api;
   final String path;
   final Widget Function(BuildContext, Map<String, dynamic>) item;
-  final Widget? action;
-  final bool markRead;
+  final Widget Function(BuildContext, int)? action;
+  final String? readPath;
+  final bool chat;
 
   @override
   State<_InboxPage> createState() => _InboxPageState();
@@ -271,6 +290,7 @@ class _InboxPage extends StatefulWidget {
 class _InboxPageState extends State<_InboxPage> {
   final List<Map<String, dynamic>> _items = [];
   String? _cursor;
+  int _unassigned = 0;
   bool _busy = false;
   bool _error = false;
 
@@ -297,11 +317,19 @@ class _InboxPageState extends State<_InboxPage> {
         if (reset) _items.clear();
         _items.addAll(page);
         _cursor = result['next_cursor'] as String?;
+        _unassigned = result['unassigned_count'] as int? ?? 0;
       });
-      if (widget.markRead && reset && page.isNotEmpty) {
-        await widget.api.put('${widget.path}/read', {
-          'message_id': page.first['id'],
-        });
+      final readPath = widget.readPath;
+      if (readPath != null) {
+        final latestInbound = page
+            .where((item) => item['direction'] == 'inbound')
+            .fold(0, (int latest, item) {
+              final id = item['id'] as int;
+              return id > latest ? id : latest;
+            });
+        if (latestInbound > 0) {
+          await widget.api.put(readPath, {'message_id': latestInbound});
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _error = true);
@@ -311,39 +339,57 @@ class _InboxPageState extends State<_InboxPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      Row(
-        children: [
-          if (widget.action != null) widget.action!,
-          const Spacer(),
-          IconButton(
-            tooltip: context.tr('whatsapp_refresh'),
-            onPressed: _busy ? null : () => _load(reset: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      if (_busy) const LinearProgressIndicator(),
-      if (_error) Text(context.tr('whatsapp_load_error')),
-      if (!_busy && !_error && _items.isEmpty)
+  Widget build(BuildContext context) {
+    final loadMore = TextButton(
+      onPressed: _busy ? null : _load,
+      child: Text(context.tr('whatsapp_load_more')),
+    );
+    return Column(
+      children: [
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(context.tr('whatsapp_inbox_empty')),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child:
+                    widget.action?.call(context, _unassigned) ??
+                    const SizedBox.shrink(),
+              ),
+              IconButton(
+                tooltip: context.tr('whatsapp_refresh'),
+                onPressed: _busy ? null : () => _load(reset: true),
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
         ),
-      for (final item in _items)
-        KeyedSubtree(
-          key: ValueKey(item['id'] ?? item['contact_id']),
-          child: widget.item(context, item),
+        if (_busy) const LinearProgressIndicator(),
+        if (_error) Text(context.tr('whatsapp_load_error')),
+        if (!_busy && !_error && _items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(context.tr('whatsapp_inbox_empty')),
+          ),
+        Expanded(
+          child: ListView(
+            reverse: widget.chat,
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final item in _items)
+                KeyedSubtree(
+                  key: ValueKey((
+                    item['direction'],
+                    item['id'] ?? item['contact_id'],
+                  )),
+                  child: widget.item(context, item),
+                ),
+              if (_cursor != null) loadMore,
+            ],
+          ),
         ),
-      if (_cursor != null)
-        TextButton(
-          onPressed: _busy ? null : _load,
-          child: Text(context.tr('whatsapp_load_more')),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _ReviewDialog extends StatefulWidget {
@@ -505,13 +551,14 @@ class _ConsentDialogState extends State<_ConsentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.tr('whatsapp_consent')),
+    title: Text(context.tr('whatsapp_contact_details')),
     content: SizedBox(
       width: 420,
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Text(context.tr('whatsapp_consent_description')),
             FutureBuilder<Map<String, dynamic>>(
               future: _recipients,
               builder: (context, snapshot) {
@@ -544,12 +591,15 @@ class _ConsentDialogState extends State<_ConsentDialog> {
                 );
               },
             ),
-            TextField(
-              controller: _phone,
-              enabled: !_busy,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: context.tr('whatsapp_phone'),
+            LabeledField(
+              label: context.tr('whatsapp_phone'),
+              child: TextField(
+                controller: _phone,
+                enabled: !_busy,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: context.tr('whatsapp_phone'),
+                ),
               ),
             ),
             CheckboxListTile(

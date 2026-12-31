@@ -1,5 +1,8 @@
 import 'package:admin/data/services/whatsapp/whatsapp_api.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/content_panel.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WhatsAppSettings extends StatefulWidget {
@@ -19,6 +22,7 @@ class _WhatsAppSettingsState extends State<WhatsAppSettings> {
     'planner_reminders',
     'planner_cancellations',
   ];
+  static const _savedMask = '••••••••';
   final _form = GlobalKey<FormState>();
   final _values = {for (final id in _ids) id: TextEditingController()};
   final _token = TextEditingController();
@@ -26,7 +30,19 @@ class _WhatsAppSettingsState extends State<WhatsAppSettings> {
   late Future<void> _loaded = _load();
   late Future<Map<String, dynamic>> _catalog = widget.api.get('catalog');
   bool _saving = false;
-  bool _clearToken = false;
+  Map<String, bool> _flags = {};
+  bool get _hasToken => _connection['has_access_token'] == true;
+  String get _replacement => _token.text.replaceAll('•', '').trim();
+  bool get _clearToken => _hasToken && _token.text.isEmpty;
+  bool get _senderChanged =>
+      _ids.any((id) => _values[id]!.text.trim() != (_connection[id] ?? ''));
+  bool get _canEnable =>
+      _replacement.isNotEmpty || (_hasToken && !_clearToken && !_senderChanged);
+  bool get _dirty =>
+      _senderChanged ||
+      _clearToken ||
+      _replacement.isNotEmpty ||
+      _switches.any((flag) => _flags[flag] != (_connection[flag] == true));
   bool _saveFailed = false;
 
   Future<void> _load() async {
@@ -40,12 +56,12 @@ class _WhatsAppSettingsState extends State<WhatsAppSettings> {
     for (final id in _ids) {
       _values[id]!.text = _connection[id] as String? ?? '';
     }
-    _token.clear();
-    _clearToken = false;
+    _token.text = _hasToken ? _savedMask : '';
+    _flags = {for (final flag in _switches) flag: _connection[flag] == true};
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || !_dirty || !_form.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _saveFailed = false;
@@ -53,10 +69,10 @@ class _WhatsAppSettingsState extends State<WhatsAppSettings> {
     try {
       final result = await widget.api.put('connection', {
         for (final id in _ids) id: _values[id]!.text.trim(),
-        for (final flag in _switches) flag: _connection[flag] == true,
+        for (final flag in _switches)
+          flag: _flags[flag] == true && (flag != 'enabled' || _canEnable),
         if (_clearToken) 'whatsapp_access_token': null,
-        if (!_clearToken && _token.text.isNotEmpty)
-          'whatsapp_access_token': _token.text,
+        if (_replacement.isNotEmpty) 'whatsapp_access_token': _replacement,
       });
       if (!mounted) return;
       setState(() {
@@ -102,124 +118,148 @@ class _WhatsAppSettingsState extends State<WhatsAppSettings> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  for (final id in _ids)
-                    TextFormField(
-                      controller: _values[id],
-                      enabled: !_saving,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: context.tr('whatsapp_$id'),
-                      ),
-                      validator: (value) =>
-                          RegExp(
-                            r'^[1-9][0-9]{0,31}$',
-                          ).hasMatch(value?.trim() ?? '')
-                          ? null
-                          : context.tr('whatsapp_invalid_id'),
-                    ),
-                  TextFormField(
-                    controller: _token,
-                    enabled: !_clearToken && !_saving,
-                    obscureText: true,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: context.tr('whatsapp_token'),
-                      helperText: context.tr(
-                        _connection['has_access_token'] == true
-                            ? 'whatsapp_token_saved'
-                            : 'whatsapp_token_missing',
-                      ),
-                    ),
-                  ),
-                  if (_connection['has_access_token'] == true)
-                    CheckboxListTile(
-                      value: _clearToken,
-                      title: Text(context.tr('whatsapp_clear_token')),
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() {
-                              _clearToken = value == true;
-                              if (_clearToken) _connection['enabled'] = false;
-                            }),
-                    ),
-                  for (final flag in _switches)
-                    SwitchListTile(
-                      value: _connection[flag] == true,
-                      title: Text(context.tr('whatsapp_$flag')),
-                      onChanged: _saving || (_clearToken && flag == 'enabled')
-                          ? null
-                          : (value) =>
-                                setState(() => _connection[flag] = value),
-                    ),
-                  if (_saveFailed)
-                    Text(
-                      context.tr('whatsapp_save_error'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: Text(context.tr('save')),
-                    ),
-                  ),
-                  const Divider(),
-                  Row(
+            child: ContentPanelCard(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
                     children: [
-                      Expanded(
-                        child: Text(
-                          context.tr('whatsapp_templates'),
-                          style: Theme.of(context).textTheme.titleMedium,
+                      for (final id in _ids)
+                        LabeledField(
+                          label: context.tr('whatsapp_$id'),
+                          child: TextFormField(
+                            controller: _values[id],
+                            enabled: !_saving,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: context.tr('whatsapp_$id'),
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            onFieldSubmitted: (_) => _save(),
+                            validator: (value) =>
+                                RegExp(
+                                  r'^[1-9][0-9]{0,31}$',
+                                ).hasMatch(value?.trim() ?? '')
+                                ? null
+                                : context.tr('whatsapp_invalid_id'),
+                          ),
+                        ),
+                      LabeledField(
+                        label: context.tr('whatsapp_token'),
+                        child: TextFormField(
+                          controller: _token,
+                          enabled: !_saving,
+                          obscureText: true,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: context.tr('whatsapp_token'),
+                          ),
+                          inputFormatters: [
+                            TextInputFormatter.withFunction((
+                              oldValue,
+                              newValue,
+                            ) {
+                              final text = newValue.text;
+                              final replacement = text.replaceAll('•', '');
+                              if (replacement.isEmpty || replacement == text) {
+                                return newValue;
+                              }
+                              return TextEditingValue(
+                                text: replacement,
+                                selection: TextSelection.collapsed(
+                                  offset: replacement.length,
+                                ),
+                              );
+                            }),
+                          ],
+                          onChanged: (_) => setState(() {}),
+                          onFieldSubmitted: (_) => _save(),
                         ),
                       ),
-                      IconButton(
-                        tooltip: context.tr('whatsapp_refresh'),
-                        onPressed: () => setState(
-                          () => _catalog = widget.api.get('catalog'),
+                      for (final flag in _switches)
+                        SwitchListTile(
+                          value:
+                              _flags[flag] == true &&
+                              (flag != 'enabled' || _canEnable),
+                          title: Text(context.tr('whatsapp_$flag')),
+                          onChanged:
+                              _saving || (!_canEnable && flag == 'enabled')
+                              ? null
+                              : (value) => setState(() => _flags[flag] = value),
                         ),
-                        icon: const Icon(Icons.refresh),
+                      if (_saveFailed)
+                        Text(
+                          context.tr('whatsapp_save_error'),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FilledButton(
+                          onPressed: _saving || !_dirty ? null : _save,
+                          child: Text(context.tr('save')),
+                        ),
+                      ),
+                      const Divider(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.tr('whatsapp_templates'),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('whatsapp_refresh'),
+                            onPressed: () => setState(
+                              () => _catalog = widget.api.get('catalog'),
+                            ),
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ],
+                      ),
+                      FutureBuilder<Map<String, dynamic>>(
+                        future: _catalog,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) {
+                            return const LinearProgressIndicator();
+                          }
+                          if (snapshot.hasError) {
+                            return Text(context.tr('whatsapp_load_error'));
+                          }
+                          final data = snapshot.data!;
+                          final expires = DateTime.tryParse(
+                            data['expires_at'] as String? ?? '',
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (expires == null ||
+                                  !expires.isAfter(DateTime.now()))
+                                Text(context.tr('whatsapp_catalog_stale')),
+                              for (final item in data['data'] as List)
+                                ListTile(
+                                  title: Text(item['name'] as String? ?? ''),
+                                  subtitle: Text(
+                                    item['language'] as String? ?? '',
+                                  ),
+                                  trailing: Text(
+                                    item['status'] as String? ?? '',
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
-                  FutureBuilder<Map<String, dynamic>>(
-                    future: _catalog,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
-                        return const LinearProgressIndicator();
-                      }
-                      if (snapshot.hasError) {
-                        return Text(context.tr('whatsapp_load_error'));
-                      }
-                      final data = snapshot.data!;
-                      final expires = DateTime.tryParse(
-                        data['expires_at'] as String? ?? '',
-                      );
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (expires == null ||
-                              !expires.isAfter(DateTime.now()))
-                            Text(context.tr('whatsapp_catalog_stale')),
-                          for (final item in data['data'] as List)
-                            ListTile(
-                              title: Text(item['name'] as String? ?? ''),
-                              subtitle: Text(item['language'] as String? ?? ''),
-                              trailing: Text(item['status'] as String? ?? ''),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
           ),

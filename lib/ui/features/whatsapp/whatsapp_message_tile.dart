@@ -6,9 +6,11 @@ class WhatsAppMessageTile extends StatefulWidget {
     super.key,
     required this.message,
     this.onDownload,
+    this.customerName,
   });
 
   final Map<String, dynamic> message;
+  final String? customerName;
   final Future<void> Function(String name)? onDownload;
 
   @override
@@ -71,9 +73,10 @@ class _WhatsAppMessageTileState extends State<WhatsAppMessageTile> {
               spacing: 8,
               children: [
                 Text(
-                  context.tr(
-                    outgoing ? 'whatsapp_from_bot' : 'whatsapp_from_customer',
-                  ),
+                  outgoing
+                      ? context.tr('whatsapp_from_bot')
+                      : widget.customerName ??
+                            context.tr('whatsapp_from_customer'),
                   style: theme.textTheme.labelMedium,
                 ),
                 if (replyTo != null)

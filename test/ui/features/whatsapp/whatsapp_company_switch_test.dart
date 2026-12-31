@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/theme.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
@@ -87,7 +89,7 @@ void main() {
         final north = token == 'north-token';
         final team = north ? 'North' : 'South';
         final path = request.url.path;
-        if (path.endsWith('/inbox') && path.contains('/clients/')) {
+        if (path.endsWith('/inbox/conversation')) {
           if (north) await delayedThread.future;
         }
         if (path.endsWith('/read')) reads.add(token!);
@@ -97,13 +99,22 @@ void main() {
               'client_id': 'client',
               'contact_id': 'contact',
               'client_name': '$team Company',
-              'contact_name': '$team Contact',
+              'contact_name': 'Billing contact',
+              'whatsapp_name': '$team Contact',
+              'phone': north ? '+12025550123' : '+12025550124',
               'unread_count': north ? 4 : 2,
             },
           ],
-          '/api/v1/whatsapp/clients/client/contacts/contact/inbox' => [
-            {'id': 42, 'direction': 'inbound', 'body': '$team message'},
-          ],
+          '/api/v1/whatsapp/clients/client/contacts/contact/inbox/conversation' =>
+            [
+              {
+                'id': 42,
+                'direction': 'outbound',
+                'body': '$team reply',
+                'state': 'delivered',
+              },
+              {'id': 42, 'direction': 'inbound', 'body': '$team message'},
+            ],
           '/api/v1/whatsapp/clients/client/contacts/contact/inbox/read' => {
             'read': true,
           },
@@ -120,7 +131,11 @@ void main() {
           _ => fail('Unexpected WhatsApp request: $path'),
         };
         return http.Response(
-          jsonEncode({'data': data}),
+          jsonEncode({
+            'data': data,
+            if (path == '/api/v1/whatsapp/inbox')
+              'unassigned_count': north ? 1 : 0,
+          }),
           200,
           headers: {'content-type': 'application/json'},
         );
@@ -130,15 +145,17 @@ void main() {
     await tester.pumpWidget(
       Provider<Services>.value(
         value: _Services(auth, client),
-        child: const MaterialApp(
-          localizationsDelegates: [SyncLocalizationDelegate()],
-          home: WhatsAppScreen(),
+        child: MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: const [SyncLocalizationDelegate()],
+          home: const WhatsAppScreen(),
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('North Contact'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
+    expect(find.text('Unassigned (1)'), findsOneWidget);
     await tester.tap(find.text('North Contact'));
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
@@ -149,6 +166,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('South Contact'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+    expect(find.text('Unassigned (1)'), findsNothing);
+    expect(find.text('+12025550124'), findsOneWidget);
     expect(find.text('North Contact'), findsNothing);
     expect(find.text('North message'), findsNothing);
     expect(reads, isEmpty);
@@ -156,6 +175,12 @@ void main() {
     await tester.tap(find.text('South Contact'));
     await tester.pumpAndSettle();
     expect(find.text('South message'), findsOneWidget);
+    expect(find.text('Delivered'), findsOneWidget);
+    expect(find.text('South Contact'), findsNWidgets(2));
+    expect(
+      tester.getCenter(find.text('South message')).dy,
+      lessThan(tester.getCenter(find.text('South reply')).dy),
+    );
     expect(reads, ['south-token']);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -177,11 +202,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('103'), findsOneWidget);
     expect(find.text('North_template'), findsOneWidget);
-    expect(find.text('Remove the saved token'), findsOneWidget);
     expect(find.text('South_template'), findsNothing);
     final tokenField = tester.widget<TextFormField>(
       find.byType(TextFormField).last,
     );
-    expect(tokenField.controller!.text, isEmpty);
+    expect(tokenField.controller!.text, '••••••••');
   });
 }
