@@ -116,7 +116,10 @@ void main() {
         if (request.method == 'POST') {
           calendarActions.add(path.split('/').last);
           if (path.endsWith('/publish')) {
-            expect(jsonDecode(request.body), {'preview': 'staged-preview'});
+            expect(jsonDecode(request.body), {
+              'preview': 'staged-preview',
+              'keep_published_responses': true,
+            });
           }
           editing = path.endsWith('/unlock');
         }
@@ -133,7 +136,9 @@ void main() {
             'can_unlock': !editing,
             'can_recover': editing,
             'editing_owner': editing ? 'Test editor' : null,
-            'changes': editing ? {'created': 1} : null,
+            'changes': editing
+                ? {'created': 1, 'confirmation_conflicts': 1}
+                : null,
             'publish_preview': editing ? 'staged-preview' : null,
             'recovery_session': editing ? 'staged-session' : null,
           },
@@ -164,7 +169,8 @@ void main() {
     await tester.tap(find.byTooltip('Publish and lock calendar'));
     await tester.pumpAndSettle();
     expect(find.text('Created: 1'), findsOneWidget);
-    await tester.tap(find.text('Publish'));
+    expect(find.text('Conflicting confirmation changes: 1'), findsOneWidget);
+    await tester.tap(find.text('Keep responses and publish'));
     await tester.pumpAndSettle();
     expect(find.text('New appointment'), findsNothing);
     expect(calendarActions, ['unlock', 'publish']);

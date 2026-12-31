@@ -270,6 +270,9 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
             ? calendar.recoverySession
             : calendar.publishPreview;
         if (confirmation == null) return;
+        final conflicts = recover
+            ? 0
+            : calendar.count('confirmation_conflicts');
         final confirm = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -293,6 +296,13 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                         Text(
                           '${context.tr('planner_publish_$key')}: ${calendar.count(key)}',
                         ),
+                      if (conflicts > 0) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '${context.tr('planner_confirmation_conflicts')}: $conflicts',
+                        ),
+                        Text(context.tr('planner_keep_responses_message')),
+                      ],
                     ],
                   ),
             actions: [
@@ -306,6 +316,8 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
                   context.tr(
                     recover
                         ? 'planner_recover_action'
+                        : conflicts > 0
+                        ? 'planner_keep_responses_action'
                         : 'planner_publish_action',
                   ),
                 ),
@@ -317,7 +329,10 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
         if (recover) {
           await widget.api.recover(confirmation);
         } else {
-          await widget.api.publish(confirmation);
+          await widget.api.publish(
+            confirmation,
+            keepPublishedResponses: conflicts > 0,
+          );
         }
       } else if (calendar.canUnlock) {
         await widget.api.unlock();

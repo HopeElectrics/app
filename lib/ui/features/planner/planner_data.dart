@@ -96,8 +96,17 @@ class PlannerApi {
     await client.postJson('$_calendar/unlock', body: {});
   }
 
-  Future<void> publish(String preview) async {
-    await client.postJson('$_calendar/publish', body: {'preview': preview});
+  Future<void> publish(
+    String preview, {
+    bool keepPublishedResponses = false,
+  }) async {
+    await client.postJson(
+      '$_calendar/publish',
+      body: {
+        'preview': preview,
+        if (keepPublishedResponses) 'keep_published_responses': true,
+      },
+    );
   }
 
   Future<void> recover(String session) async {

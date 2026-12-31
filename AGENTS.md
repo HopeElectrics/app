@@ -48,3 +48,8 @@ Publish and recovery now send the values from the confirmation dialog's
 calendar snapshot. Release with the backend that checks these values.
 The Planner workflow runs targeted analysis and tests on PRs into
 `planner-audit`. Targeted local analysis and all 16 Planner tests passed.
+
+Planner publish review shows confirmation conflicts and sends the explicit
+keep-published-responses decision with the reviewed preview. The isolated
+`whatsapp-planner-review` branch release must be paired with backend
+checkpoint B. The focused Planner editor widget suite passed 3 tests.
