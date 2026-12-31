@@ -7,9 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class WhatsAppScreen extends StatelessWidget {
-  const WhatsAppScreen({super.key, this.openSettings = false});
-
-  final bool openSettings;
+  const WhatsAppScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +27,7 @@ class WhatsAppScreen extends StatelessWidget {
           companyId,
         );
         return _CompanyInbox(
-          key: ValueKey((
-            identity,
-            company.isAdmin || company.isOwner,
-            openSettings,
-          )),
-          openSettings: openSettings,
+          key: ValueKey((identity, company.isAdmin || company.isOwner)),
           companyId: companyId,
           admin: company.isAdmin || company.isOwner,
           api: WhatsAppApi(services.apiClient, () {
@@ -60,13 +53,11 @@ class _CompanyInbox extends StatefulWidget {
     required this.api,
     required this.companyId,
     required this.admin,
-    required this.openSettings,
   });
 
   final WhatsAppApi api;
   final String companyId;
   final bool admin;
-  final bool openSettings;
 
   @override
   State<_CompanyInbox> createState() => _CompanyInboxState();
@@ -142,7 +133,6 @@ class _CompanyInboxState extends State<_CompanyInbox> {
     }
     return DefaultTabController(
       length: widget.admin ? 3 : 1,
-      initialIndex: widget.admin && widget.openSettings ? 2 : 0,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.tr('whatsapp_title')),

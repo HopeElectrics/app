@@ -7,6 +7,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/account_management_shell.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/quickbooks_screen.dart';
+import 'package:admin/ui/features/whatsapp/whatsapp_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/backup_restore_shell.dart';
 import 'package:admin/ui/features/settings/views/basic/company_details/company_details_shell.dart';
 import 'package:admin/ui/features/settings/views/basic/expense_settings_screen.dart';
@@ -363,7 +364,7 @@ final List<RouteBase> settingsRoutes = [
   // session-independent, and the shell normalizes a hidden tab's URL back to
   // the base path (see `visibleAccountManagementTabSlugs`).
   //
-  // The Integrations tab's four in-app destinations are `tabSubRoutes`
+  // The Integrations tab's in-app destinations are `tabSubRoutes`
   // children (the other two tiles are external links), so
   // the shell page sits under them in the back stack and system back returns
   // to the tab the user tapped from (issue #8). They used to hang off a
@@ -411,6 +412,7 @@ final List<RouteBase> settingsRoutes = [
             ),
           ],
         ),
+        _leaf('whatsapp', () => const WhatsAppScreen()),
         _leaf('analytics', () => const IntegrationsAnalyticsScreen()),
         _leaf('quickbooks', () => const QuickbooksScreen()),
       ],
