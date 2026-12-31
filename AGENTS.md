@@ -53,3 +53,9 @@ Planner publish review shows confirmation conflicts and sends the explicit
 keep-published-responses decision with the reviewed preview. The isolated
 `whatsapp-planner-review` branch release must be paired with backend
 checkpoint B. The focused Planner editor widget suite passed 3 tests.
+
+The WhatsApp bot workspace opens from Planner or Account Management →
+Integrations. It displays the online contact inbox and bot activity.
+Administrators also have credential settings and unmatched-message review.
+These tenant-scoped operations use the existing authenticated API client
+without persisting message bodies or access tokens on the device.

@@ -44,6 +44,7 @@ import 'package:admin/ui/features/shell/widgets/in_sidebar.dart'
     show kInSidebarWidth, kInSidebarCollapsedWidth;
 import 'package:admin/ui/features/sync/views/outbox_screen.dart';
 import 'package:admin/ui/features/planner/planner_screen.dart';
+import 'package:admin/ui/features/whatsapp/whatsapp_screen.dart';
 import 'package:admin/ui/features/tasks/views/calendar_connection_complete_screen.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -1023,6 +1024,14 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
           GoRoute(
             path: '/planner',
             builder: (context, state) => const PlannerScreen(),
+            routes: [
+              GoRoute(
+                path: 'whatsapp',
+                builder: (context, state) => WhatsAppScreen(
+                  openSettings: state.uri.queryParameters['tab'] == 'settings',
+                ),
+              ),
+            ],
           ),
         ],
       );

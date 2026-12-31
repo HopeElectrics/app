@@ -104,6 +104,13 @@ class AccountManagementIntegrationsScreen extends StatelessWidget {
                 '/settings/account_management/integrations/api_tokens',
               ),
             ),
+            if (session?.currentCompany?.isAdmin == true ||
+                session?.currentCompany?.isOwner == true)
+              _IntegrationTile(
+                icon: Icons.chat_outlined,
+                labelKey: 'whatsapp_title',
+                onTap: () => context.push('/planner/whatsapp?tab=settings'),
+              ),
             _IntegrationTile(
               icon: Icons.webhook_outlined,
               labelKey: 'api_webhooks',

@@ -7,6 +7,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -404,6 +405,13 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
       appBar: AppBar(
         leading: showDrawer ? const DrawerHamburger() : null,
         title: Text(context.tr('planner_title')),
+        actions: [
+          IconButton(
+            tooltip: context.tr('whatsapp_title'),
+            icon: const Icon(Icons.chat_outlined),
+            onPressed: () => context.push('/planner/whatsapp'),
+          ),
+        ],
       ),
       body: FutureBuilder<void>(
         future: _ready,
