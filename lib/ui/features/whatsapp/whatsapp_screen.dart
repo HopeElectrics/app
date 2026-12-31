@@ -36,6 +36,7 @@ class WhatsAppScreen extends StatelessWidget {
           api: WhatsAppApi(services.apiClient, () {
             final active = services.auth.session.value;
             return active != null &&
+                services.auth.credentials.value?.companyId == companyId &&
                 (
                       active.baseUrl,
                       active.accountId,

@@ -24,12 +24,20 @@ class PlannerScreen extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: services.auth.session,
       builder: (context, session, _) {
-        final companyId = session?.currentCompanyId;
-        if (companyId == null || companyId.isEmpty) {
+        if (session == null) return const SizedBox.shrink();
+        final companyId = session.currentCompanyId;
+        if (companyId.isEmpty) {
           return const SizedBox.shrink();
         }
+        final identity = (
+          session.baseUrl,
+          session.accountId,
+          session.userId,
+          companyId,
+        );
         return WatchBuilder<Company?>(
-          cacheKey: companyId,
+          key: ValueKey(identity),
+          cacheKey: identity,
           create: () => services.company.watchCompany(companyId),
           builder: (context, snapshot) => _CompanyPlanner(
             militaryTime:
@@ -39,9 +47,19 @@ class PlannerScreen extends StatelessWidget {
                     ?.settings
                     .enableMilitaryTime ??
                 MediaQuery.alwaysUse24HourFormatOf(context),
-            key: ValueKey(companyId),
             companyId: companyId,
-            api: PlannerApi(services.apiClient),
+            api: PlannerApi(services.apiClient, () {
+              final active = services.auth.session.value;
+              return active != null &&
+                  services.auth.credentials.value?.companyId == companyId &&
+                  (
+                        active.baseUrl,
+                        active.accountId,
+                        active.userId,
+                        active.currentCompanyId,
+                      ) ==
+                      identity;
+            }),
           ),
         );
       },
@@ -51,7 +69,6 @@ class PlannerScreen extends StatelessWidget {
 
 class _CompanyPlanner extends StatefulWidget {
   const _CompanyPlanner({
-    super.key,
     required this.companyId,
     required this.api,
     required this.militaryTime,
@@ -175,9 +192,7 @@ class _CompanyPlannerState extends State<_CompanyPlanner> {
     }
   }
 
-  bool _isCurrentCompany() =>
-      context.read<Services>().auth.session.value?.currentCompanyId ==
-      widget.companyId;
+  bool _isCurrentCompany() => widget.api.isCurrentCompany();
 
   Future<void> _persist(Future<void> Function() save) async {
     if (!_isCurrentCompany() || !_calendar.editing || _calendarBusy) return;

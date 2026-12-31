@@ -30,6 +30,15 @@ import 'package:timezone/timezone.dart' as tz;
 
 class _Auth extends Fake implements AuthRepository {
   @override
+  final credentials = ValueNotifier<ApiCredentials?>(
+    const ApiCredentials(
+      baseUrl: 'https://test',
+      token: 'token',
+      companyId: 'company',
+    ),
+  );
+
+  @override
   final session = ValueNotifier<AuthSession?>(
     const AuthSession(
       baseUrl: 'https://test',
@@ -97,6 +106,34 @@ class _Services extends Fake implements Services {
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
+
+  test('Planner rejects stale company actions and responses', () async {
+    var active = true;
+    var requests = 0;
+    final api = PlannerApi(
+      ApiClient(
+        credentials: ValueNotifier(
+          const ApiCredentials(baseUrl: 'https://test', token: 'token'),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient((_) async {
+          requests++;
+          active = false;
+          return http.Response(
+            '{"data": {}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+      () => active,
+    );
+
+    await expectLater(api.options(), throwsStateError);
+    await expectLater(api.unlock(), throwsStateError);
+    expect(requests, 1);
+  });
 
   testWidgets('calendar starts read-only and publishes through the summary', (
     tester,
@@ -224,6 +261,7 @@ void main() {
             );
           }),
         ),
+        () => true,
       );
       PlannerAppointment? item;
       await tester.pumpWidget(

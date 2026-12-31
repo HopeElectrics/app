@@ -81,25 +81,35 @@ class PlannerCalendar {
 }
 
 class PlannerApi {
-  const PlannerApi(this.client);
+  const PlannerApi(this.client, this.isCurrentCompany);
 
   static const _path = '/api/v1/planner/appointments';
   static const _calendar = '/api/v1/planner/calendar';
   final ApiClient client;
+  final bool Function() isCurrentCompany;
+
+  void _checkCompany() {
+    if (!isCurrentCompany()) throw StateError('The active company changed.');
+  }
 
   Future<PlannerCalendar> calendar() async {
+    _checkCompany();
     final result = await client.getOneWithQuery(_calendar, query: {});
+    _checkCompany();
     return PlannerCalendar(result['data'] as Map<String, dynamic>);
   }
 
   Future<void> unlock() async {
+    _checkCompany();
     await client.postJson('$_calendar/unlock', body: {});
+    _checkCompany();
   }
 
   Future<void> publish(
     String preview, {
     bool keepPublishedResponses = false,
   }) async {
+    _checkCompany();
     await client.postJson(
       '$_calendar/publish',
       body: {
@@ -107,17 +117,22 @@ class PlannerApi {
         if (keepPublishedResponses) 'keep_published_responses': true,
       },
     );
+    _checkCompany();
   }
 
   Future<void> recover(String session) async {
+    _checkCompany();
     await client.postJson('$_calendar/recover', body: {'session': session});
+    _checkCompany();
   }
 
   Future<List<PlannerActivity>> activity(String appointmentId) async {
+    _checkCompany();
     final result = await client.getOneWithQuery(
       '$_path/$appointmentId/activity',
       query: {},
     );
+    _checkCompany();
     return (result['data'] as List<dynamic>)
         .map(
           (entry) => (
@@ -129,10 +144,12 @@ class PlannerApi {
   }
 
   Future<Map<String, dynamic>> options({String? clientId}) async {
+    _checkCompany();
     final result = await client.getOneWithQuery(
       '$_path/options',
       query: {if (clientId != null) 'client_id': clientId},
     );
+    _checkCompany();
     return result['data'] as Map<String, dynamic>;
   }
 
@@ -140,6 +157,7 @@ class PlannerApi {
     DateTime from,
     DateTime to,
   ) async {
+    _checkCompany();
     final result = await client.getOneWithQuery(
       _path,
       query: {
@@ -147,6 +165,7 @@ class PlannerApi {
         'to': to.toUtc().toIso8601String(),
       },
     );
+    _checkCompany();
     return (result['data'] as List<dynamic>)
         .map((row) => PlannerAppointment(row as Map<String, dynamic>))
         .toList();
@@ -157,6 +176,7 @@ class PlannerApi {
     Map<String, dynamic> body, {
     required bool create,
   }) async {
+    _checkCompany();
     if (create) {
       await client.postJson(_path, body: {'id': id, ...body});
     } else {
@@ -167,6 +187,7 @@ class PlannerApi {
         body: body,
       );
     }
+    _checkCompany();
   }
 
   Future<void> reschedule(String id, PlannerInterval interval) => _update(id, {
@@ -178,19 +199,23 @@ class PlannerApi {
       _update(id, {'completed': completed});
 
   Future<void> _update(String id, Map<String, dynamic> body) async {
+    _checkCompany();
     await client.mutate(
       method: 'PATCH',
       path: '$_path/$id',
       idempotencyKey: const Uuid().v4(),
       body: body,
     );
+    _checkCompany();
   }
 
   Future<void> delete(String id) async {
+    _checkCompany();
     await client.mutate(
       method: 'DELETE',
       path: '$_path/$id',
       idempotencyKey: const Uuid().v4(),
     );
+    _checkCompany();
   }
 }
