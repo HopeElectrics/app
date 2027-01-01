@@ -51,6 +51,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
     text: widget.appointment?.description,
   );
   late String? _clientId = widget.appointment?.clientId;
+  late String? _contactId = widget.appointment?.clientContactId;
   late String? _assignee = widget.appointment == null
       ? widget.currentUserId
       : widget.appointment!.assignedUserId;
@@ -97,6 +98,7 @@ class _PlannerEditorState extends State<PlannerEditor> {
     if (_busy || client?.id == _clientId) return;
     setState(() {
       _clientId = client?.id;
+      _contactId = null;
       _references.updateAll((_, _) => null);
       _options = _clientId == null
           ? null
@@ -165,6 +167,8 @@ class _PlannerEditorState extends State<PlannerEditor> {
     await _submit(
       () => widget.api.save(_id, {
         if (_clientId != item?.clientId) 'client_id': _clientId,
+        if (_contactId != item?.clientContactId)
+          'client_contact_id': _contactId,
         if (_assignee != item?.assignedUserId) 'assigned_user_id': _assignee,
         for (final reference in _references.entries)
           if (reference.value != originalReferences[reference.key])
@@ -501,6 +505,9 @@ class _PlannerEditorState extends State<PlannerEditor> {
         );
       }
       final data = snapshot.data!;
+      final contacts = plannerChoices(
+        data['client_contact_id'] ?? const <Object>[],
+      );
       final fields = [
         for (final (key, label) in [
           ('project_id', context.tr('project')),
@@ -514,11 +521,23 @@ class _PlannerEditorState extends State<PlannerEditor> {
             (id) => setState(() => _references[key] = id),
           ),
       ];
-      return ExpansionTile(
-        dense: true,
-        tilePadding: EdgeInsets.zero,
-        title: Text(context.tr('planner_related')),
-        children: fields,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _choiceField(
+            context.tr('contact'),
+            contacts,
+            _contactId ?? (contacts.length == 1 ? contacts.single.id : null),
+            (id) => setState(() => _contactId = id),
+            clearable: contacts.length != 1,
+          ),
+          ExpansionTile(
+            dense: true,
+            tilePadding: EdgeInsets.zero,
+            title: Text(context.tr('planner_related')),
+            children: fields,
+          ),
+        ],
       );
     },
   );

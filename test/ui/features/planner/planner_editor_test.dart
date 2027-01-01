@@ -234,6 +234,10 @@ void main() {
             Object data;
             if (request.url.path.endsWith('/options')) {
               data = const <String, List<Object>>{
+                'client_contact_id': [
+                  {'id': 'contact-one', 'label': 'Maria Popescu'},
+                  {'id': 'contact-two', 'label': 'Ioana Popescu'},
+                ],
                 'project_id': [],
                 'quote_id': [],
                 'task_id': [],
@@ -330,6 +334,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Roxy').last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(field('Contact'));
+      await tester.enterText(field('Contact'), 'Maria');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Maria Popescu').last);
+      await tester.pumpAndSettle();
       await tester.enterText(
         field('Work description'),
         'Electrical installation',
@@ -337,6 +346,7 @@ void main() {
       await tester.tap(find.text('Save appointment'));
       await tester.pumpAndSettle();
       expect(writes.single.method, 'POST');
+      expect(records.single['client_contact_id'], 'contact-one');
       expect(find.byType(PlannerEditor), findsNothing);
       expect(records.single['starts_at'], start.toUtc().toIso8601String());
 

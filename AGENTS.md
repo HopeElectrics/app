@@ -59,3 +59,9 @@ Integrations → WhatsApp. It displays the online contact inbox and bot activity
 Administrators also have credential settings and unmatched-message review.
 These tenant-scoped operations use the existing authenticated API client
 without persisting message bodies or access tokens on the device.
+
+Planner appointment labels use the selected Invoice Ninja contact. The
+contact phone editor stores the full international number in the native
+phone field. Keep WhatsApp consent and reply status on the authenticated,
+company-scoped WhatsApp API. A first inbound reply changes the indicator
+only. Planner can schedule with or without the WhatsApp integration.

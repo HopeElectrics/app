@@ -6,6 +6,9 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/contact.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
+import 'package:admin/data/services/whatsapp/whatsapp_api.dart';
+import 'package:admin/ui/features/clients/widgets/edit/contact_phone_field.dart';
+import 'package:admin/ui/features/clients/widgets/edit/contact_whatsapp_field.dart';
 import 'package:admin/domain/contact_email_mode.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
@@ -239,11 +242,9 @@ class _ContactList extends StatelessWidget {
         onChanged: (v) => vm.setContactEmailAt(i, v),
         keyboardType: TextInputType.emailAddress,
       ),
-      EntityEditField(
-        label: context.tr('phone'),
-        initial: c.phone,
+      ContactPhoneField(
+        phone: c.phone,
         onChanged: (v) => vm.setContactPhoneAt(i, v),
-        keyboardType: TextInputType.phone,
       ),
       // Portal password is only meaningful when the company enables portal
       // passwords — React + admin-portal both gate this field on
@@ -303,6 +304,7 @@ class _ContactList extends StatelessWidget {
         isPrimary: c.isPrimary,
         onChanged: (mode) => vm.setContactEmailModeAt(i, mode),
       ),
+      _whatsappField(context, c),
       StreamBuilder<Company?>(
         stream: companyStream,
         builder: (context, snapshot) {
@@ -325,5 +327,47 @@ class _ContactList extends StatelessWidget {
         },
       ),
     ];
+  }
+
+  Widget _whatsappField(BuildContext context, Contact contact) {
+    final original = vm.original;
+    final savedContact = original?.contacts
+        .where((c) => c.id == contact.id)
+        .firstOrNull;
+    final phone = contact.phone.trim().replaceAll(RegExp(r'[ ().-]'), '');
+    if (original == null ||
+        contact.id.isEmpty ||
+        savedContact == null ||
+        contact.phone != savedContact.phone ||
+        !RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(phone)) {
+      return Text(context.tr('whatsapp_save_contact_phone'));
+    }
+
+    final services = context.read<Services>();
+    final session = services.auth.session.value;
+    if (session == null) return const SizedBox.shrink();
+    final identity = (
+      session.baseUrl,
+      session.accountId,
+      session.userId,
+      vm.companyId,
+    );
+    return ContactWhatsAppField(
+      key: ValueKey((identity, original.id, contact.id, phone)),
+      path: 'clients/${original.id}/contacts/${contact.id}',
+      phone: phone,
+      api: WhatsAppApi(services.apiClient, () {
+        final active = services.auth.session.value;
+        return active != null &&
+            services.auth.credentials.value?.companyId == vm.companyId &&
+            (
+                  active.baseUrl,
+                  active.accountId,
+                  active.userId,
+                  active.currentCompanyId,
+                ) ==
+                identity;
+      }),
+    );
   }
 }

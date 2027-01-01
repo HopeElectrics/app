@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/services/clients_api.dart';
 import 'package:admin/ui/core/widgets/contact_edit_rows.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
+import 'package:admin/ui/features/clients/widgets/edit/contact_phone_field.dart';
 
 import '../../../../../_localization_helper.dart';
 
@@ -36,6 +37,36 @@ void main() {
   });
   tearDown(() async {
     await db.close();
+  });
+
+  testWidgets('a Romanian number paste fills the country code separately', (
+    tester,
+  ) async {
+    var saved = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: ContactPhoneField(
+            phone: '',
+            onChanged: (value) => saved = value,
+          ),
+        ),
+      ),
+    );
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.last, '+40 712 345 678');
+    await tester.pumpAndSettle();
+    expect(saved, '+40712345678');
+    expect(tester.widget<EditableText>(fields.first).controller.text, 'RO +40');
+    expect(
+      tester.widget<EditableText>(fields.last).controller.text,
+      '712 345 678',
+    );
+    await tester.enterText(fields.last, '721 345 678');
+    expect(saved, '+40721345678');
   });
 
   testWidgets('a remount does not scroll to the added contact again', (

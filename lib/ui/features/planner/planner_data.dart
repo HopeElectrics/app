@@ -26,6 +26,7 @@ class PlannerAppointment {
   PlannerAppointment(Map<String, dynamic> data)
     : id = data['id'] as String,
       clientId = data['client_id'] as String?,
+      clientContactId = data['client_contact_id'] as String?,
       clientName = data['client_name'] as String,
       assignedUserId = data['assigned_user_id'] as String?,
       projectId = data['project_id'] as String?,
@@ -42,7 +43,13 @@ class PlannerAppointment {
       canEdit = data['can_edit'] as bool;
 
   final String id;
-  final String? clientId, assignedUserId, projectId, quoteId, taskId, address;
+  final String? clientId,
+      clientContactId,
+      assignedUserId,
+      projectId,
+      quoteId,
+      taskId,
+      address;
   final String clientName, description;
   final DateTime start, end;
   final ConfirmationStatus confirmation;
